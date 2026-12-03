@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-/** Menyegarkan sesi Supabase di setiap request dan melindungi halaman yang butuh login */
+/** Menyegarkan sesi Supabase di setiap request (tanpa memaksa login — / terbuka untuk Guest) */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -28,7 +28,6 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = path.startsWith('/login') || path.startsWith('/auth');
 
   const redirectTo = (pathname: string) => {
     const target = request.nextUrl.clone();
@@ -39,7 +38,8 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   };
 
-  if (!user && !isPublic) return redirectTo('/login');
+  // Halaman utama (/) terbuka untuk Guest; data sensitif dilindungi RLS di database.
+  // Pengguna yang sudah login tidak perlu melihat halaman login lagi.
   if (user && path.startsWith('/login')) return redirectTo('/');
 
   return response;

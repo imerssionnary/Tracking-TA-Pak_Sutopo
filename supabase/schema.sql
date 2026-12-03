@@ -22,6 +22,8 @@ create table if not exists public.profiles (
   role         text not null default 'student'
                check (role in ('coordinator', 'lecturer', 'student')),
   thesis_title text,
+  -- Review / abstrak singkat topik TA (ditampilkan di halaman publik)
+  thesis_summary text,
   avatar_url   text,
   -- Pendaftar mandiri langsung aktif (true). Kolom ini tetap ada agar Coordinator
   -- bisa menonaktifkan akun bila perlu.
@@ -625,6 +627,56 @@ alter table public.profiles alter column approved set default true;
 -- Aktifkan akun lama yang sempat tertahan "menunggu persetujuan"
 -- (trigger otomatis membuatkan daftar tahapan untuk mereka).
 update public.profiles set approved = true where not approved;
+
+-- ---------------------------------------------------------------------
+-- 7c. ETALASE PUBLIK (Guest / pengunjung tanpa login)
+--     Guest TIDAK diberi akses ke tabel apa pun. Mereka hanya boleh memanggil satu
+--     fungsi yang mengembalikan data ringkas & aman: nama, NIM, judul, review singkat,
+--     serta progres agregat. Nilai, link Drive, catatan revisi, chat, notifikasi,
+--     email, dan status per-bab TIDAK ikut keluar.
+-- ---------------------------------------------------------------------
+
+alter table public.profiles add column if not exists thesis_summary text;
+
+create or replace function public.get_public_showcase()
+returns table (
+  id                  uuid,
+  full_name           text,
+  nim_or_nip          text,
+  role                text,
+  thesis_title        text,
+  thesis_summary      text,
+  total_milestones    integer,
+  approved_milestones integer,
+  current_stage       text
+)
+language sql stable security definer set search_path = public as $$
+  select
+    p.id,
+    coalesce(nullif(trim(p.full_name), ''), 'Tanpa nama'),
+    p.nim_or_nip,
+    p.role,
+    p.thesis_title,
+    p.thesis_summary,
+    (select count(*)::integer from public.milestones m where m.student_id = p.id),
+    (select count(*)::integer from public.milestones m where m.student_id = p.id and m.status = 'approved'),
+    (select m.title from public.milestones m
+      where m.student_id = p.id and m.status <> 'approved'
+      order by m.order_index limit 1)
+  from public.profiles p
+  where p.approved and p.role in ('student', 'coordinator')
+  order by (p.role = 'coordinator') desc, p.full_name
+$$;
+
+revoke all on function public.get_public_showcase() from public;
+grant execute on function public.get_public_showcase() to anon, authenticated;
+
+-- Kunci tabel sensitif dari anon (RLS sudah memblokir baris; ini lapisan kedua)
+revoke all on public.profiles       from anon;
+revoke all on public.role_whitelist from anon;
+revoke all on public.milestones     from anon;
+revoke all on public.messages       from anon;
+revoke all on public.notifications  from anon;
 
 -- ---------------------------------------------------------------------
 -- 8. LANGKAH SETELAH MENJALANKAN SKRIP INI  (jalankan SEKALI, pisah dari skrip)

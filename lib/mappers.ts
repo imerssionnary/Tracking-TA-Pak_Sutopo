@@ -25,6 +25,7 @@ export const toStudent = (p: ProfileRow): Student => ({
   name: displayName(p),
   nim: p.nim_or_nip?.trim() || '-',
   topic: p.thesis_title?.trim() || 'Judul TA belum diisi',
+  summary: p.thesis_summary?.trim() || '',
   isCoordinator: p.role === 'coordinator',
 });
 

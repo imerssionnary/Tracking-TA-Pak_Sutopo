@@ -47,6 +47,7 @@ interface ProfilePatch {
   full_name?: string;
   nim_or_nip?: string;
   thesis_title?: string;
+  thesis_summary?: string;
 }
 
 interface AppContextValue {

@@ -12,6 +12,7 @@ export default function StudentProgress({ studentId, onBack }: { studentId: stri
   const [editing, setEditing] = useState(false);
   const [topic, setTopic] = useState('');
   const [nim, setNim] = useState('');
+  const [summary, setSummary] = useState('');
   const student = students.find((s) => s.id === studentId);
   if (!student) {
     return <p className="py-10 text-center text-sm text-muted">Data mahasiswa belum tersedia.</p>;
@@ -21,10 +22,16 @@ export default function StudentProgress({ studentId, onBack }: { studentId: stri
   const startEdit = () => {
     setTopic(me?.thesis_title ?? '');
     setNim(me?.nim_or_nip ?? '');
+    setSummary(me?.thesis_summary ?? '');
     setEditing(true);
   };
   const saveEdit = async () => {
-    if (await updateMyProfile({ thesis_title: topic.trim(), nim_or_nip: nim.trim() })) setEditing(false);
+    const ok = await updateMyProfile({
+      thesis_title: topic.trim(),
+      thesis_summary: summary.trim(),
+      nim_or_nip: nim.trim(),
+    });
+    if (ok) setEditing(false);
   };
 
   const milestones = milestonesFor(studentId);
@@ -64,12 +71,28 @@ export default function StudentProgress({ studentId, onBack }: { studentId: stri
                   placeholder="NIM / NIP"
                   className="input"
                 />
-                <input
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  placeholder="Judul Tugas Akhir"
-                  className="input"
+                <label className="block text-xs text-muted">
+                  Judul TA &amp; Review Singkat Topik TA
+                  <input
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                    placeholder="Judul Tugas Akhir"
+                    maxLength={250}
+                    className="input mt-1 text-ink"
+                  />
+                </label>
+                <textarea
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder="Jelaskan secara singkat topik / bahasan utama TA Anda (2–4 kalimat)."
+                  rows={4}
+                  maxLength={800}
+                  className="input resize-y"
                 />
+                <p className="text-xs text-muted">
+                  Judul dan review singkat ini tampil di <strong>halaman publik</strong> (dapat dilihat siapa pun tanpa
+                  login). Jangan menulis data sensitif. {summary.length}/800
+                </p>
                 <div className="flex gap-2">
                   <button type="button" onClick={saveEdit} className="btn btn-primary">
                     <Check size={15} /> Simpan
@@ -83,6 +106,15 @@ export default function StudentProgress({ studentId, onBack }: { studentId: stri
               <>
                 <p className="text-sm text-muted">NIM {student.nim}</p>
                 <p className="mt-1 text-sm">{student.topic}</p>
+                {student.summary ? (
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{student.summary}</p>
+                ) : (
+                  isMine && (
+                    <p className="mt-1 text-xs text-yellow-300">
+                      Review singkat topik TA belum diisi — klik ikon pensil untuk menambahkannya.
+                    </p>
+                  )
+                )}
               </>
             )}
           </div>

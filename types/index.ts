@@ -10,6 +10,7 @@ export interface Student {
   name: string;
   nim: string;
   topic: string;
+  summary: string;
   isCoordinator?: boolean;
 }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BookOpenCheck, Loader2 } from 'lucide-react';
 import SetupNotice from '@/components/SetupNotice';
@@ -195,7 +196,12 @@ function LoginForm() {
         <GoogleIcon /> Lanjutkan dengan Google
       </button>
 
-      <p className="mt-4 text-center text-xs text-muted">
+      <p className="mt-4 text-center text-sm">
+        <Link href="/" className="text-accent hover:underline">
+          ← Lihat etalase publik tanpa login
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-xs text-muted">
         Akun baru langsung aktif sebagai Mahasiswa. Role Dosen Pembimbing diatur oleh Coordinator.
       </p>
     </div>

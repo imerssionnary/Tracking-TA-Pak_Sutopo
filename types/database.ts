@@ -10,9 +10,23 @@ export interface ProfileRow {
   email: string | null;
   role: DbRole;
   thesis_title: string | null;
+  thesis_summary: string | null;
   avatar_url: string | null;
   approved: boolean;
   created_at: string;
+}
+
+/** Baris hasil fungsi get_public_showcase() — satu-satunya data yang boleh dilihat Guest */
+export interface PublicStudentRow {
+  id: string;
+  full_name: string;
+  nim_or_nip: string | null;
+  role: DbRole;
+  thesis_title: string | null;
+  thesis_summary: string | null;
+  total_milestones: number;
+  approved_milestones: number;
+  current_stage: string | null;
 }
 
 export interface WhitelistRow {
