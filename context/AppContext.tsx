@@ -1,0 +1,616 @@
+'use client';
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+import { DEFAULT_THEME, THEME_FIELDS } from '@/data/themes';
+import { getBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { settingsToTheme, toMessage, toMilestoneView, toNotification, toStudent } from '@/lib/mappers';
+import type {
+  DbRole,
+  MessageRow,
+  MilestoneRow,
+  NotificationRow,
+  ProfileRow,
+  SettingsRow,
+  WhitelistRow,
+} from '@/types/database';
+import type {
+  AppNotification,
+  Message,
+  MilestoneTemplate,
+  MilestoneView,
+  Role,
+  Student,
+  ThemeColors,
+} from '@/types';
+
+const THEME_KEY = 'bimbingan-ta-theme-cache-v2';
+
+export type CoordTab = 'monitor' | 'mine' | 'milestones' | 'users';
+export type AppStatus = 'unconfigured' | 'loading' | 'signedout' | 'noprofile' | 'pending' | 'ready';
+
+interface Focus {
+  studentId: string | null;
+  milestoneId: string | null;
+}
+
+interface ProfilePatch {
+  full_name?: string;
+  nim_or_nip?: string;
+  thesis_title?: string;
+}
+
+interface AppContextValue {
+  status: AppStatus;
+  me: ProfileRow | null;
+  userId: string;
+  role: Role;
+  signOut: () => Promise<void>;
+
+  students: Student[];
+  templates: MilestoneTemplate[];
+  milestonesFor: (studentId: string) => MilestoneView[];
+  getMessages: (milestoneId: string) => Message[];
+
+  focus: Focus;
+  selectStudent: (studentId: string | null) => void;
+  selectMilestone: (milestoneId: string) => void;
+  closeThread: () => void;
+  openThread: (studentId: string, milestoneId: string) => void;
+  coordTab: CoordTab;
+  setCoordTab: (tab: CoordTab) => void;
+
+  notifications: AppNotification[];
+  unreadCount: number;
+  markNotificationRead: (id: string) => void;
+  markAllRead: () => void;
+
+  submitStudentMessage: (milestoneId: string, text: string, link: string, submit: boolean) => Promise<boolean>;
+  sendLecturerMessage: (milestoneId: string, text: string) => Promise<boolean>;
+  saveGrade: (milestoneId: string, grade: number) => Promise<boolean>;
+  requestRevision: (milestoneId: string, text: string) => Promise<boolean>;
+  accMilestone: (milestoneId: string) => Promise<boolean>;
+
+  addTemplate: (title: string) => Promise<boolean>;
+  renameTemplate: (id: string, title: string) => Promise<boolean>;
+  removeTemplate: (id: string) => Promise<boolean>;
+
+  updateMyProfile: (patch: ProfilePatch) => Promise<boolean>;
+  allProfiles: ProfileRow[];
+  whitelist: WhitelistRow[];
+  updateProfile: (id: string, patch: { role?: DbRole; approved?: boolean }) => Promise<boolean>;
+  addWhitelist: (email: string, role: DbRole, fullName: string) => Promise<boolean>;
+  removeWhitelist: (email: string) => Promise<boolean>;
+
+  theme: ThemeColors;
+  themeName: string;
+  setTheme: (theme: ThemeColors, name?: string) => void;
+  setThemeColor: (key: keyof ThemeColors, value: string) => void;
+
+  actionError: string | null;
+  clearActionError: () => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+type Payload = RealtimePostgresChangesPayload<{ [key: string]: any }>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+function upsertById<T extends { id: string }>(list: T[], row: T): T[] {
+  return list.some((x) => x.id === row.id) ? list.map((x) => (x.id === row.id ? row : x)) : [...list, row];
+}
+
+function applyChange<T extends { id: string }>(setter: Dispatch<SetStateAction<T[]>>, p: Payload) {
+  if (p.eventType === 'DELETE') {
+    const id = (p.old as { id?: string }).id;
+    if (id) setter((prev) => prev.filter((x) => x.id !== id));
+  } else {
+    const row = p.new as unknown as T;
+    setter((prev) => upsertById(prev, row));
+  }
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [me, setMe] = useState<ProfileRow | null>(null);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+
+  const [profiles, setProfiles] = useState<ProfileRow[]>([]);
+  const [milestoneRows, setMilestoneRows] = useState<MilestoneRow[]>([]);
+  const [messageRows, setMessageRows] = useState<MessageRow[]>([]);
+  const [notificationRows, setNotificationRows] = useState<NotificationRow[]>([]);
+  const [whitelist, setWhitelist] = useState<WhitelistRow[]>([]);
+
+  const [theme, setThemeState] = useState<ThemeColors>(DEFAULT_THEME);
+  const [themeName, setThemeName] = useState('Slate + Indigo');
+  const themeRef = useRef(theme);
+  const lastLocalTheme = useRef(0);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [focus, setFocus] = useState<Focus>({ studentId: null, milestoneId: null });
+  const [coordTab, setCoordTabState] = useState<CoordTab>('monitor');
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const approved = Boolean(me?.approved);
+  const role: Role = me?.role ?? 'student';
+
+  // --- Tema: cache lokal agar tidak berkedip, lalu sinkron dari database + realtime ---
+  useEffect(() => {
+    themeRef.current = theme;
+    THEME_FIELDS.forEach((f) => document.documentElement.style.setProperty(f.cssVar, theme[f.key]));
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(THEME_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { colors?: Partial<ThemeColors>; name?: string };
+        if (parsed.colors && THEME_FIELDS.every((f) => typeof parsed.colors?.[f.key] === 'string')) {
+          setThemeState(parsed.colors as ThemeColors);
+          if (parsed.name) setThemeName(parsed.name);
+        }
+      }
+    } catch {
+      /* cache rusak: abaikan */
+    }
+
+    const sb = getBrowserClient();
+    if (!sb) {
+      setAuthChecked(true);
+      return;
+    }
+    let active = true;
+
+    const applyRemote = (row: SettingsRow) => {
+      // abaikan "gema" dari perubahan yang baru saja kita simpan sendiri
+      if (Date.now() - lastLocalTheme.current < 1500) return;
+      const colors = settingsToTheme(row);
+      setThemeState(colors);
+      setThemeName(row.theme_name);
+      localStorage.setItem(THEME_KEY, JSON.stringify({ colors, name: row.theme_name }));
+    };
+
+    sb.auth.getUser().then(({ data }) => {
+      if (!active) return;
+      setUserId(data.user?.id ?? null);
+      setAuthChecked(true);
+    });
+    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user.id ?? null);
+    });
+
+    sb.from('global_settings')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active && data) applyRemote(data as SettingsRow);
+      });
+    const channel = sb
+      .channel('global-settings')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'global_settings' }, (p: Payload) => {
+        if (p.eventType !== 'DELETE') applyRemote(p.new as SettingsRow);
+      })
+      .subscribe();
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+      sb.removeChannel(channel);
+    };
+  }, []);
+
+  // --- Profil milik sendiri (+ realtime: mis. saat Coordinator menyetujui akun) ---
+  useEffect(() => {
+    const sb = getBrowserClient();
+    if (!sb || !userId) {
+      setMe(null);
+      setProfileLoaded(false);
+      return;
+    }
+    let active = true;
+    setProfileLoaded(false);
+    sb.from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active) return;
+        setMe((data as ProfileRow | null) ?? null);
+        setProfileLoaded(true);
+      });
+    const channel = sb
+      .channel(`me-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` },
+        (p: Payload) => {
+          if (p.eventType !== 'DELETE') setMe(p.new as unknown as ProfileRow);
+        },
+      )
+      .subscribe();
+    return () => {
+      active = false;
+      sb.removeChannel(channel);
+    };
+  }, [userId]);
+
+  // --- Data aplikasi (hanya setelah akun disetujui) + realtime ---
+  useEffect(() => {
+    const sb = getBrowserClient();
+    if (!sb || !userId || !approved) {
+      setProfiles([]);
+      setMilestoneRows([]);
+      setMessageRows([]);
+      setNotificationRows([]);
+      setWhitelist([]);
+      return;
+    }
+    let active = true;
+
+    let channel = sb
+      .channel(`data-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'milestones' }, (p: Payload) =>
+        applyChange(setMilestoneRows, p),
+      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, (p: Payload) =>
+        applyChange(setMessageRows, p),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        (p: Payload) => applyChange(setNotificationRows, p),
+      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (p: Payload) =>
+        applyChange(setProfiles, p),
+      );
+
+    if (role === 'coordinator') {
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: 'role_whitelist' }, (p: Payload) => {
+        if (p.eventType === 'DELETE') {
+          const email = (p.old as { email?: string }).email;
+          if (email) setWhitelist((prev) => prev.filter((w) => w.email !== email));
+        } else {
+          const row = p.new as unknown as WhitelistRow;
+          setWhitelist((prev) =>
+            prev.some((w) => w.email === row.email) ? prev.map((w) => (w.email === row.email ? row : w)) : [...prev, row],
+          );
+        }
+      });
+    }
+    channel.subscribe();
+
+    (async () => {
+      const [pr, ms, mg, nt, wl] = await Promise.all([
+        sb.from('profiles').select('*'),
+        sb.from('milestones').select('*'),
+        sb.from('messages').select('*').order('created_at'),
+        sb.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+        role === 'coordinator' ? sb.from('role_whitelist').select('*').order('created_at') : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (!active) return;
+      const err = pr.error ?? ms.error ?? mg.error ?? nt.error ?? wl.error;
+      if (err) setActionError(`Gagal memuat data: ${err.message}`);
+      setProfiles((pr.data as ProfileRow[]) ?? []);
+      setMilestoneRows((ms.data as MilestoneRow[]) ?? []);
+      setMessageRows((mg.data as MessageRow[]) ?? []);
+      setNotificationRows((nt.data as NotificationRow[]) ?? []);
+      setWhitelist((wl.data as WhitelistRow[]) ?? []);
+    })();
+
+    return () => {
+      active = false;
+      sb.removeChannel(channel);
+    };
+  }, [userId, approved, role]);
+
+  // --- Selector ---
+  const profileMap = new Map(profiles.map((p) => [p.id, p]));
+  const milestoneMap = new Map(milestoneRows.map((m) => [m.id, m]));
+
+  const students: Student[] = profiles
+    .filter((p) => p.approved && (p.role === 'student' || p.role === 'coordinator'))
+    .sort((a, b) => (a.role === b.role ? (a.full_name ?? '').localeCompare(b.full_name ?? '') : a.role === 'coordinator' ? -1 : 1))
+    .map(toStudent);
+
+  const templateMap = new Map<number, string>();
+  milestoneRows.forEach((m) => {
+    if (!templateMap.has(m.order_index)) templateMap.set(m.order_index, m.title);
+  });
+  const templates: MilestoneTemplate[] = [...templateMap.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([idx, title]) => ({ id: String(idx), title }));
+
+  const milestonesFor = (studentId: string): MilestoneView[] =>
+    milestoneRows
+      .filter((m) => m.student_id === studentId)
+      .sort((a, b) => a.order_index - b.order_index)
+      .map(toMilestoneView);
+
+  const getMessages = (milestoneId: string): Message[] => {
+    const owner = milestoneMap.get(milestoneId)?.student_id;
+    return messageRows
+      .filter((m) => m.milestone_id === milestoneId)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((m) => toMessage(m, owner, profileMap));
+  };
+
+  const notifications: AppNotification[] = notificationRows
+    .map((n) => toNotification(n, milestoneMap))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  let status: AppStatus;
+  if (!isSupabaseConfigured) status = 'unconfigured';
+  else if (!authChecked) status = 'loading';
+  else if (!userId) status = 'signedout';
+  else if (!profileLoaded) status = 'loading';
+  else if (!me) status = 'noprofile';
+  else if (!me.approved) status = 'pending';
+  else status = 'ready';
+
+  // --- Navigasi ---
+  const setCoordTab = (tab: CoordTab) => {
+    setCoordTabState(tab);
+    setFocus({ studentId: null, milestoneId: null });
+  };
+  const selectStudent = (studentId: string | null) => setFocus({ studentId, milestoneId: null });
+  const selectMilestone = (milestoneId: string) => setFocus((f) => ({ ...f, milestoneId }));
+  const closeThread = () => setFocus((f) => ({ ...f, milestoneId: null }));
+  const openThread = (studentId: string, milestoneId: string) => {
+    if (!studentId || !milestoneId) return;
+    if (role === 'coordinator') setCoordTabState(studentId === userId ? 'mine' : 'monitor');
+    setFocus({ studentId, milestoneId });
+  };
+
+  const signOut = async () => {
+    await getBrowserClient()?.auth.signOut();
+    window.location.href = '/login';
+  };
+
+  // --- Helper aksi ---
+  const clearActionError = () => setActionError(null);
+  const fail = (message: string) => {
+    setActionError(message);
+    return false;
+  };
+
+  async function updateMilestone(id: string, patch: Partial<MilestoneRow>): Promise<boolean> {
+    const sb = getBrowserClient();
+    if (!sb) return false;
+    const { data, error } = await sb.from('milestones').update(patch).eq('id', id).select().single();
+    if (error) return fail(error.message);
+    setMilestoneRows((prev) => upsertById(prev, data as MilestoneRow));
+    return true;
+  }
+
+  async function insertMessage(milestoneId: string, content: string, link: string): Promise<boolean> {
+    const sb = getBrowserClient();
+    if (!sb || !userId) return false;
+    const { data, error } = await sb
+      .from('messages')
+      .insert({
+        milestone_id: milestoneId,
+        sender_id: userId,
+        content,
+        attachment_url: link || null,
+        kind: 'chat',
+      })
+      .select()
+      .single();
+    if (error) return fail(error.message);
+    setMessageRows((prev) => upsertById(prev, data as MessageRow));
+    return true;
+  }
+
+  // Urutan penting: ubah status DULU, baru kirim pesan. Trigger database menggabungkan
+  // notifikasi yang berdekatan, sehingga penerima hanya melihat notifikasi status (lebih informatif).
+  const submitStudentMessage = async (milestoneId: string, text: string, link: string, submit: boolean) => {
+    if (submit) {
+      const patch: Partial<MilestoneRow> = { status: 'pending_review' };
+      if (link) patch.drive_link = link;
+      if (!(await updateMilestone(milestoneId, patch))) return false;
+    }
+    if (text || link) return insertMessage(milestoneId, text, link);
+    return true;
+  };
+
+  const sendLecturerMessage = (milestoneId: string, text: string) => insertMessage(milestoneId, text, '');
+  const saveGrade = (milestoneId: string, grade: number) => updateMilestone(milestoneId, { score: grade });
+  const accMilestone = (milestoneId: string) => updateMilestone(milestoneId, { status: 'approved' });
+  const requestRevision = async (milestoneId: string, text: string) => {
+    if (!(await updateMilestone(milestoneId, { status: 'revision' }))) return false;
+    return text ? insertMessage(milestoneId, text, '') : true;
+  };
+
+  // --- Kelola tahapan (Coordinator) ---
+  async function reloadMilestones() {
+    const sb = getBrowserClient();
+    if (!sb) return;
+    const { data, error } = await sb.from('milestones').select('*');
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
+    const rows = (data as MilestoneRow[]) ?? [];
+    const ids = new Set(rows.map((m) => m.id));
+    setMilestoneRows(rows);
+    setMessageRows((prev) => prev.filter((m) => ids.has(m.milestone_id)));
+    setNotificationRows((prev) => prev.filter((n) => !n.milestone_id || ids.has(n.milestone_id)));
+  }
+
+  async function callRpc(fn: string, args: Record<string, string>): Promise<boolean> {
+    const sb = getBrowserClient();
+    if (!sb) return false;
+    const { error } = await sb.rpc(fn, args);
+    if (error) return fail(error.message);
+    await reloadMilestones();
+    return true;
+  }
+
+  const addTemplate = (title: string) => callRpc('add_milestone_for_all', { p_title: title.trim() });
+  const renameTemplate = (id: string, title: string) => {
+    const old = templates.find((t) => t.id === id)?.title;
+    return old ? callRpc('rename_milestone_for_all', { p_old: old, p_new: title.trim() }) : Promise.resolve(false);
+  };
+  const removeTemplate = async (id: string) => {
+    const old = templates.find((t) => t.id === id)?.title;
+    if (!old) return false;
+    const ok = await callRpc('delete_milestone_for_all', { p_title: old });
+    if (ok) setFocus((f) => ({ ...f, milestoneId: null }));
+    return ok;
+  };
+
+  // --- Notifikasi ---
+  const markNotificationRead = (id: string) => {
+    setNotificationRows((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+    getBrowserClient()?.from('notifications').update({ is_read: true }).eq('id', id).then(({ error }) => {
+      if (error) setActionError(error.message);
+    });
+  };
+  const markAllRead = () => {
+    if (!userId) return;
+    setNotificationRows((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    getBrowserClient()
+      ?.from('notifications')
+      .update({ is_read: true })
+      .eq('user_id', userId)
+      .eq('is_read', false)
+      .then(({ error }) => {
+        if (error) setActionError(error.message);
+      });
+  };
+
+  // --- Profil & manajemen pengguna ---
+  const updateMyProfile = async (patch: ProfilePatch) => {
+    const sb = getBrowserClient();
+    if (!sb || !userId) return false;
+    const { data, error } = await sb.from('profiles').update(patch).eq('id', userId).select().single();
+    if (error) return fail(error.message);
+    setMe(data as ProfileRow);
+    setProfiles((prev) => upsertById(prev, data as ProfileRow));
+    return true;
+  };
+
+  const updateProfile = async (id: string, patch: { role?: DbRole; approved?: boolean }) => {
+    const sb = getBrowserClient();
+    if (!sb) return false;
+    const { data, error } = await sb.from('profiles').update(patch).eq('id', id).select().single();
+    if (error) return fail(error.message);
+    setProfiles((prev) => upsertById(prev, data as ProfileRow));
+    return true;
+  };
+
+  const addWhitelist = async (email: string, wlRole: DbRole, fullName: string) => {
+    const sb = getBrowserClient();
+    if (!sb) return false;
+    const clean = email.trim().toLowerCase();
+    const { data, error } = await sb
+      .from('role_whitelist')
+      .upsert({ email: clean, role: wlRole, full_name: fullName.trim() || null }, { onConflict: 'email' })
+      .select()
+      .single();
+    if (error) return fail(error.message);
+    const row = data as WhitelistRow;
+    setWhitelist((prev) => (prev.some((w) => w.email === row.email) ? prev.map((w) => (w.email === row.email ? row : w)) : [...prev, row]));
+    return true;
+  };
+
+  const removeWhitelist = async (email: string) => {
+    const sb = getBrowserClient();
+    if (!sb) return false;
+    const { error } = await sb.from('role_whitelist').delete().eq('email', email);
+    if (error) return fail(error.message);
+    setWhitelist((prev) => prev.filter((w) => w.email !== email));
+    return true;
+  };
+
+  // --- Tema global (simpan otomatis ke database, ditayangkan realtime ke semua perangkat) ---
+  const setTheme = (colors: ThemeColors, name = 'Custom') => {
+    setThemeState({ ...colors });
+    setThemeName(name);
+    localStorage.setItem(THEME_KEY, JSON.stringify({ colors, name }));
+    if (role !== 'coordinator') return;
+    lastLocalTheme.current = Date.now();
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      const sb = getBrowserClient();
+      if (!sb) return;
+      const { error } = await sb
+        .from('global_settings')
+        .update({
+          theme_name: name,
+          bg_color: colors.bg,
+          surface_color: colors.surface,
+          border_color: colors.border,
+          text_color: colors.text,
+          accent_color: colors.accent,
+        })
+        .eq('id', 1);
+      lastLocalTheme.current = Date.now();
+      if (error) setActionError(`Tema gagal disimpan: ${error.message}`);
+    }, 400);
+  };
+  const setThemeColor = (key: keyof ThemeColors, value: string) =>
+    setTheme({ ...themeRef.current, [key]: value }, 'Custom');
+
+  const value: AppContextValue = {
+    status,
+    me,
+    userId: userId ?? '',
+    role,
+    signOut,
+    students,
+    templates,
+    milestonesFor,
+    getMessages,
+    focus,
+    selectStudent,
+    selectMilestone,
+    closeThread,
+    openThread,
+    coordTab,
+    setCoordTab,
+    notifications,
+    unreadCount,
+    markNotificationRead,
+    markAllRead,
+    submitStudentMessage,
+    sendLecturerMessage,
+    saveGrade,
+    requestRevision,
+    accMilestone,
+    addTemplate,
+    renameTemplate,
+    removeTemplate,
+    updateMyProfile,
+    allProfiles: profiles,
+    whitelist,
+    updateProfile,
+    addWhitelist,
+    removeWhitelist,
+    theme,
+    themeName,
+    setTheme,
+    setThemeColor,
+    actionError,
+    clearActionError,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp harus dipakai di dalam <AppProvider>');
+  return ctx;
+}

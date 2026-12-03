@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Tema default (Slate + Indigo). Nilai ini ditimpa saat runtime oleh Pengaturan Tampilan. */
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --border: #334155;
+  --text: #f1f5f9;
+  --accent: #818cf8;
+
+  /* Turunan otomatis dari 5 variabel utama */
+  --surface-2: color-mix(in srgb, var(--surface) 80%, var(--text));
+  --muted: color-mix(in srgb, var(--text) 62%, var(--bg));
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  border-color: var(--border);
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    --tw-ring-color: var(--accent);
+    --tw-ring-offset-color: var(--bg);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+
+  .btn-secondary {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    filter: brightness(1.15);
+  }
+
+  .btn-danger {
+    @apply border border-red-400/40 bg-red-500/15 text-red-300;
+  }
+  .btn-danger:hover:not(:disabled) {
+    @apply bg-red-500/25;
+  }
+
+  .btn-success {
+    @apply border border-green-400/40 bg-green-500/15 text-green-300;
+  }
+  .btn-success:hover:not(:disabled) {
+    @apply bg-green-500/25;
+  }
+
+  .card {
+    @apply rounded-xl border bg-surface;
+  }
+
+  .input {
+    @apply w-full rounded-lg border bg-app px-3 py-2 text-sm text-ink placeholder:text-muted
+      focus:outline-none focus:ring-2;
+    --tw-ring-color: var(--accent);
+  }
+}

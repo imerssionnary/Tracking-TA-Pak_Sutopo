@@ -1,0 +1,89 @@
+# Tracking Bimbingan TA — Bimbingan Pak Sutopo
+
+Next.js (App Router) + TypeScript + Tailwind CSS + Supabase (Auth, Postgres, Realtime).
+
+## Menjalankan
+
+```powershell
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # cek TypeScript + build produksi
+```
+
+## Panduan setup Supabase (langkah demi langkah)
+
+### 1. Buat proyek Supabase
+1. Buka <https://supabase.com/dashboard> → **New project** (catat password database, boleh disimpan di password manager).
+2. Tunggu proyek selesai disiapkan.
+
+### 2. Masukkan kunci API ke `.env.local`
+1. Di dashboard: **Project Settings → API**.
+2. Salin **Project URL** dan **anon public key** (JANGAN pakai `service_role`).
+3. Di folder proyek, salin template lalu isi:
+
+   ```powershell
+   Copy-Item .env.local.example .env.local
+   notepad .env.local
+   ```
+
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+   ```
+4. Restart `npm run dev` (Ctrl+C lalu jalankan lagi) agar variabel terbaca.
+
+### 3. Pasang skema database
+1. Dashboard → **SQL Editor → New query**.
+2. Salin SELURUH isi [`supabase/schema.sql`](supabase/schema.sql), tempel, klik **Run**.
+   Skrip ini membuat tabel, RLS, trigger notifikasi, dan mengaktifkan Realtime.
+
+### 4. Atur URL login
+Dashboard → **Authentication → URL Configuration**:
+- **Site URL**: `http://localhost:3000`
+- **Redirect URLs**: tambahkan `http://localhost:3000/auth/callback`
+  (nanti tambahkan juga domain produksi Anda).
+
+Opsional untuk pengembangan: **Authentication → Providers → Email → matikan "Confirm email"**
+agar pendaftaran langsung bisa login tanpa verifikasi email.
+
+### 5. (Opsional) Aktifkan Google OAuth
+1. <https://console.cloud.google.com> → APIs & Services → **Credentials → Create OAuth client ID** (Web application).
+2. **Authorized redirect URI**: `https://<ID-PROYEK>.supabase.co/auth/v1/callback`
+   (tersedia di Supabase → Authentication → Providers → Google).
+3. Salin Client ID & Client Secret ke Supabase → **Authentication → Providers → Google** → Enable → Save.
+
+### 6. Jadikan akun Anda Coordinator
+Jalankan di SQL Editor (ganti emailnya):
+
+```sql
+-- Belum pernah mendaftar di aplikasi? Whitelist dulu, lalu daftar dengan email ini:
+insert into public.role_whitelist (email, role, full_name)
+values ('EMAIL_ANDA@gmail.com', 'coordinator', 'Ryan');
+
+-- Sudah terlanjur mendaftar? Naikkan langsung:
+update public.profiles set role = 'coordinator', approved = true
+where lower(email) = lower('EMAIL_ANDA@gmail.com');
+```
+
+### 7. Daftarkan Pak Topo dan 10 mahasiswa
+Login sebagai Coordinator → tab **Kelola Pengguna**:
+- Tambahkan email Pak Topo dengan role **Dosen Pembimbing**, dan email 10 teman dengan role **Mahasiswa**
+  di **Whitelist Email**. Saat mereka mendaftar/login Google dengan email itu, role langsung aktif.
+- Akun yang mendaftar tanpa whitelist muncul di **Menunggu Persetujuan**; pilih role lalu klik **Setujui**.
+
+## Struktur penting
+
+| Path | Fungsi |
+| --- | --- |
+| `supabase/schema.sql` | Tabel, RLS, trigger, fungsi Coordinator, Realtime |
+| `lib/supabase/{client,server,middleware}.ts` | Supabase client browser / server / penyegar sesi |
+| `middleware.ts` | Redirect ke `/login` bila belum masuk |
+| `app/login`, `app/auth/callback` | Halaman login/daftar + penukar kode OAuth |
+| `context/AppContext.tsx` | Seluruh data + subscription Realtime |
+| `lib/mappers.ts`, `types/` | Pemetaan baris DB ↔ tipe UI |
+
+## Aturan akses (RLS) ringkas
+- **Mahasiswa**: hanya tahapan & chat miliknya; hanya boleh mengumpulkan (status → Menunggu Review) dan mengubah link berkas.
+- **Dosen Pembimbing**: membaca semua, membalas chat, memberi nilai, mengubah status.
+- **Coordinator**: semua di atas + ubah tema global, kelola tahapan untuk semua mahasiswa, kelola role/whitelist.
+- Notifikasi dibuat oleh trigger database (tidak bisa dipalsukan dari klien).
