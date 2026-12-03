@@ -88,6 +88,7 @@ interface AppContextValue {
   allProfiles: ProfileRow[];
   whitelist: WhitelistRow[];
   updateProfile: (id: string, patch: { role?: DbRole; approved?: boolean }) => Promise<boolean>;
+  deleteUser: (id: string) => Promise<boolean>;
   addWhitelist: (email: string, role: DbRole, fullName: string) => Promise<boolean>;
   removeWhitelist: (email: string) => Promise<boolean>;
 
@@ -510,6 +511,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
+  const deleteUser = async (id: string) => {
+    const sb = getBrowserClient();
+    if (!sb) return false;
+    const { error } = await sb.rpc('delete_user_account', { p_user: id });
+    if (error) return fail(error.message);
+    setProfiles((prev) => prev.filter((p) => p.id !== id));
+    setFocus((f) => (f.studentId === id ? { studentId: null, milestoneId: null } : f));
+    await reloadMilestones(); // tahapan, chat, dan notifikasi akun itu ikut terhapus
+    return true;
+  };
+
   const addWhitelist = async (email: string, wlRole: DbRole, fullName: string) => {
     const sb = getBrowserClient();
     if (!sb) return false;
@@ -596,6 +608,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     allProfiles: profiles,
     whitelist,
     updateProfile,
+    deleteUser,
     addWhitelist,
     removeWhitelist,
     theme,

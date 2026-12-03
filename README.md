@@ -65,11 +65,12 @@ update public.profiles set role = 'coordinator', approved = true
 where lower(email) = lower('EMAIL_ANDA@gmail.com');
 ```
 
-### 7. Daftarkan Pak Topo dan 10 mahasiswa
-Login sebagai Coordinator → tab **Kelola Pengguna**:
-- Tambahkan email Pak Topo dengan role **Dosen Pembimbing**, dan email 10 teman dengan role **Mahasiswa**
-  di **Whitelist Email**. Saat mereka mendaftar/login Google dengan email itu, role langsung aktif.
-- Akun yang mendaftar tanpa whitelist muncul di **Menunggu Persetujuan**; pilih role lalu klik **Setujui**.
+### 7. Pak Sutopo dan teman-teman mendaftar mandiri
+- Mereka cukup membuka `/login` → tab **Daftar**. Akun langsung aktif sebagai **Mahasiswa**, tanpa whitelist.
+- Login sebagai Coordinator → tab **Kelola Pengguna**: ubah role akun Pak Sutopo menjadi **Dosen Pembimbing**
+  lewat dropdown. Akun juga bisa dihapus dengan tombol **Hapus Akun**.
+- Whitelist email bersifat opsional: email yang ada di whitelist otomatis mendapat role-nya saat mendaftar.
+- Catatan: siapa pun yang tahu alamat web dapat mendaftar sebagai Mahasiswa (hanya melihat data miliknya sendiri).
 
 ## Struktur penting
 

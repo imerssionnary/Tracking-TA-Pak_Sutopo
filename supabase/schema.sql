@@ -23,8 +23,9 @@ create table if not exists public.profiles (
                check (role in ('coordinator', 'lecturer', 'student')),
   thesis_title text,
   avatar_url   text,
-  -- Akun baru yang TIDAK ada di whitelist menunggu persetujuan Coordinator.
-  approved     boolean not null default false,
+  -- Pendaftar mandiri langsung aktif (true). Kolom ini tetap ada agar Coordinator
+  -- bisa menonaktifkan akun bila perlu.
+  approved     boolean not null default true,
   created_at   timestamptz not null default now()
 );
 
@@ -155,8 +156,9 @@ end $$;
 -- 3. TRIGGER: PROFIL, WHITELIST, MILESTONE AWAL
 -- ---------------------------------------------------------------------
 
--- Saat ada akun baru: buat profil. Jika email ada di whitelist -> role sesuai
--- whitelist & langsung disetujui. Jika tidak -> role 'student', menunggu persetujuan.
+-- Saat ada akun baru (daftar mandiri / Google): buat profil dan LANGSUNG AKTIF.
+-- Role = role di whitelist jika email terdaftar di sana, selain itu 'student'.
+-- Coordinator kemudian mengubah role (mis. Pak Sutopo -> lecturer) dari menu Kelola Pengguna.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -177,7 +179,7 @@ begin
     new.email,
     coalesce(wl.role, 'student'),
     coalesce(new.raw_user_meta_data ->> 'avatar_url', new.raw_user_meta_data ->> 'picture'),
-    wl.email is not null
+    true
   );
   return new;
 end $$;
@@ -450,6 +452,24 @@ begin
   delete from public.milestones where title = p_title;
 end $$;
 
+-- Hapus akun sepenuhnya (auth.users -> profiles -> milestone, chat, notifikasi ikut terhapus).
+-- Klien tidak bisa menghapus auth.users langsung, jadi lewat fungsi ini (khusus Coordinator).
+create or replace function public.delete_user_account(p_user uuid)
+returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if not public.is_coordinator() then
+    raise exception 'Hanya Coordinator yang boleh menghapus akun.';
+  end if;
+  if p_user = auth.uid() then
+    raise exception 'Anda tidak dapat menghapus akun Anda sendiri.';
+  end if;
+  delete from auth.users where id = p_user;
+end $$;
+
+revoke all on function public.delete_user_account(uuid) from public, anon;
+grant execute on function public.delete_user_account(uuid) to authenticated;
+
 revoke all on function public.add_milestone_for_all(text) from public, anon;
 revoke all on function public.rename_milestone_for_all(text, text) from public, anon;
 revoke all on function public.delete_milestone_for_all(text) from public, anon;
@@ -597,6 +617,16 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
+-- 7b. PENYESUAIAN UNTUK DATABASE YANG SUDAH TERPASANG (aman dijalankan ulang)
+-- ---------------------------------------------------------------------
+
+alter table public.profiles alter column approved set default true;
+
+-- Aktifkan akun lama yang sempat tertahan "menunggu persetujuan"
+-- (trigger otomatis membuatkan daftar tahapan untuk mereka).
+update public.profiles set approved = true where not approved;
+
+-- ---------------------------------------------------------------------
 -- 8. LANGKAH SETELAH MENJALANKAN SKRIP INI  (jalankan SEKALI, pisah dari skrip)
 -- ---------------------------------------------------------------------
 -- a) Jadikan akun Anda sebagai Coordinator.
@@ -611,5 +641,6 @@ end $$;
 --         set role = 'coordinator', approved = true
 --       where lower(email) = lower('EMAIL_ANDA@gmail.com');
 --
--- b) Sisanya (akun Pak Topo & 10 mahasiswa) diatur dari aplikasi:
---    login sebagai Coordinator > tab "Kelola Pengguna".
+-- b) Pak Sutopo & teman-teman cukup mendaftar sendiri di /login (otomatis 'student').
+--    Login sebagai Coordinator > tab "Kelola Pengguna" > ubah role akun Pak Sutopo
+--    menjadi 'Dosen Pembimbing' lewat dropdown.

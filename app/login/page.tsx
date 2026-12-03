@@ -196,7 +196,7 @@ function LoginForm() {
       </button>
 
       <p className="mt-4 text-center text-xs text-muted">
-        Akun baru yang belum terdaftar di whitelist perlu disetujui Coordinator sebelum dapat dipakai.
+        Akun baru langsung aktif sebagai Mahasiswa. Role Dosen Pembimbing diatur oleh Coordinator.
       </p>
     </div>
   );
