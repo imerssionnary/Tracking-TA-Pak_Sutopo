@@ -6,6 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { OBSERVE_OPTIONS, SITE, WELCOME, type GateRole } from '@/config/site';
 import AuthForm from './AuthForm';
 import GuestHome from './GuestHome';
+import IndustryStrip from './IndustryStrip';
 import RotatingBackground from './RotatingBackground';
 
 type Stage = 'welcome' | 'guest';
@@ -52,14 +53,7 @@ function AuthModal({ role, onClose }: { role: 'student' | 'lecturer'; onClose: (
 
 function Welcome({ onPick }: { onPick: (role: GateRole) => void }) {
   return (
-    <main
-      className="safe-x relative z-10 flex min-h-dvh flex-col items-center justify-center text-center"
-      // jarak atas/bawah mengikuti area aman HP; bawah lebih lega agar tidak tertutup kontrol latar
-      style={{
-        paddingTop: 'max(2.5rem, env(safe-area-inset-top))',
-        paddingBottom: 'max(6rem, calc(env(safe-area-inset-bottom) + 5.5rem))',
-      }}
-    >
+    <main className="safe-x welcome-pad relative z-10 flex min-h-dvh flex-col items-center justify-center text-center">
       <h1>
         <span
           className="font-script block text-[4rem] leading-none sm:text-[7rem] [@media(max-height:560px)]:!text-[3rem]"
@@ -109,6 +103,8 @@ function Welcome({ onPick }: { onPick: (role: GateRole) => void }) {
           })}
         </div>
       </section>
+
+      <IndustryStrip className="mt-8 [@media(max-height:560px)]:mt-5" />
     </main>
   );
 }

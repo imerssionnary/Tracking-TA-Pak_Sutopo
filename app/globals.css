@@ -65,6 +65,18 @@ body {
     padding-right: max(1.5rem, env(safe-area-inset-right));
   }
 }
+/* Ruang bawah halaman publik agar konten tidak menabrak bar kontrol latar
+   (di HP bar berisi 2 baris: judul tema + tombol, jadi butuh ruang lebih besar) */
+.welcome-pad {
+  padding-top: max(2.5rem, env(safe-area-inset-top));
+  padding-bottom: max(9.5rem, calc(env(safe-area-inset-bottom) + 9rem));
+}
+@media (min-width: 640px) {
+  .welcome-pad {
+    padding-bottom: max(6rem, calc(env(safe-area-inset-bottom) + 5.5rem));
+  }
+}
+
 /* Bar kontrol latar: jarak lega dari tepi layar & gesture bar HP */
 .bg-controls {
   padding-left: max(1rem, env(safe-area-inset-left));

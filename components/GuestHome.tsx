@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, BookOpenCheck, Loader2, LogIn, Lock, X } from 'lucide-react';
 import { SITE } from '@/config/site';
 import { getBrowserClient } from '@/lib/supabase/client';
+import IndustryStrip from './IndustryStrip';
 import { initials } from '@/lib/format';
 import type { PublicStudentRow } from '@/types/database';
 
@@ -109,7 +110,7 @@ export default function GuestHome({ onBack }: { onBack?: () => void }) {
   }, []);
 
   return (
-    <div className="relative z-10 min-h-dvh pb-28">
+    <div className="relative z-10 min-h-dvh pb-40 sm:pb-28">
       <header className="glass sticky top-0 z-30 rounded-none border-x-0 border-t-0">
         <div className="safe-x mx-auto flex max-w-7xl items-center gap-3 py-3">
           {onBack ? (
@@ -199,6 +200,8 @@ export default function GuestHome({ onBack }: { onBack?: () => void }) {
             );
           })}
         </div>
+
+        <IndustryStrip className="mt-10" />
       </main>
 
       {selected && <StudentModal student={selected} onClose={() => setSelected(null)} />}
