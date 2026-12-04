@@ -109,7 +109,7 @@ export default function GuestHome({ onBack }: { onBack?: () => void }) {
   }, []);
 
   return (
-    <div className="relative z-10 min-h-dvh pb-14">
+    <div className="relative z-10 min-h-dvh pb-28">
       <header className="glass sticky top-0 z-30 rounded-none border-x-0 border-t-0">
         <div className="safe-x mx-auto flex max-w-7xl items-center gap-3 py-3">
           {onBack ? (

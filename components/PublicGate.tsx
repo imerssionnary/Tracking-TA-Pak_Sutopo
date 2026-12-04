@@ -57,7 +57,7 @@ function Welcome({ onPick }: { onPick: (role: GateRole) => void }) {
       // jarak atas/bawah mengikuti area aman HP; bawah lebih lega agar tidak tertutup kontrol latar
       style={{
         paddingTop: 'max(2.5rem, env(safe-area-inset-top))',
-        paddingBottom: 'max(4.5rem, calc(env(safe-area-inset-bottom) + 3.5rem))',
+        paddingBottom: 'max(6rem, calc(env(safe-area-inset-bottom) + 5.5rem))',
       }}
     >
       <h1>

@@ -65,10 +65,27 @@ body {
     padding-right: max(1.5rem, env(safe-area-inset-right));
   }
 }
+/* Bar kontrol latar: jarak lega dari tepi layar & gesture bar HP */
 .bg-controls {
-  padding-left: max(0.75rem, env(safe-area-inset-left));
-  padding-right: max(0.75rem, env(safe-area-inset-right));
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+}
+@media (min-width: 640px) {
+  .bg-controls {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+    padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+  }
+}
+/* Pil kontras untuk kontrol latar (terbaca di atas latar apa pun) */
+.bg-pill {
+  background: rgb(5 10 20 / 0.62);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.35);
+  color: #fff;
 }
 
 @layer components {

@@ -71,7 +71,29 @@ export const BACKGROUNDS: BackgroundItem[] = [
     ratioPortrait: 9 / 16,
     focus: { x: 50, y: 65 }, // turbin berada di separuh bawah
     focusPortrait: { x: 50, y: 100 },
-    title: 'Turbin Angin di Perbukitan',
+    title: 'Turbin Angin Darat di Perbukitan',
+    credit: ORIGINAL,
+  },
+  {
+    id: 'offshore-wind',
+    src: '/backgrounds/offshore-wind.svg',
+    srcPortrait: '/backgrounds/offshore-wind-portrait.svg',
+    ratio: 16 / 9,
+    ratioPortrait: 9 / 16,
+    focus: { x: 52, y: 62 }, // turbin besar & matahari terbenam di tengah-bawah
+    focusPortrait: { x: 50, y: 100 },
+    title: 'Turbin Angin Lepas Pantai (Offshore)',
+    credit: ORIGINAL,
+  },
+  {
+    id: 'mountain-wind',
+    src: '/backgrounds/mountain-wind.svg',
+    srcPortrait: '/backgrounds/mountain-wind-portrait.svg',
+    ratio: 16 / 9,
+    ratioPortrait: 9 / 16,
+    focus: { x: 50, y: 62 }, // punggungan gunung dengan turbin di separuh bawah
+    focusPortrait: { x: 50, y: 100 },
+    title: 'Turbin Angin di Pegunungan',
     credit: ORIGINAL,
   },
   {

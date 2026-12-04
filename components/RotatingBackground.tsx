@@ -159,8 +159,9 @@ export default function RotatingBackground() {
     });
   };
 
+  // Tombol 36px (target sentuh nyaman di HP), transparan di dalam pil kontras
   const btn =
-    'pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white/90 backdrop-blur-sm transition hover:bg-black/60 disabled:opacity-35 disabled:hover:bg-black/40';
+    'flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-35 disabled:hover:bg-transparent';
 
   return (
     <>
@@ -203,25 +204,28 @@ export default function RotatingBackground() {
       </div>
 
       {current && (
-        <div className="bg-controls pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 text-[11px] text-white/75">
-          <p className="min-w-0 truncate rounded-md bg-black/35 px-2 py-1 backdrop-blur-sm">
-            <span className="font-medium text-white/90">{current.title}</span>
-            {' · '}
-            {current.credit.url ? (
-              <a
-                href={current.credit.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="pointer-events-auto underline decoration-dotted"
-              >
-                {current.credit.text}
-              </a>
-            ) : (
-              current.credit.text
-            )}
+        <div className="bg-controls pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col items-end gap-2 text-xs sm:flex-row sm:items-end sm:justify-between sm:gap-3">
+          {/* Judul tema + kredit. Di HP berada di atas kontrol (satu baris penuh); kredit "orisinal" disembunyikan, kredit foto eksternal selalu tampil. */}
+          <p className="bg-pill min-w-0 max-w-full self-start truncate rounded-full px-3.5 py-2 leading-none">
+            <span className="font-medium">{current.title}</span>
+            <span className={current.credit.url ? '' : 'hidden sm:inline'}>
+              {' · '}
+              {current.credit.url ? (
+                <a
+                  href={current.credit.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pointer-events-auto underline decoration-dotted underline-offset-2"
+                >
+                  {current.credit.text}
+                </a>
+              ) : (
+                <span className="text-white/80">{current.credit.text}</span>
+              )}
+            </span>
           </p>
 
-          <div className="pointer-events-none flex shrink-0 items-center gap-1.5">
+          <div className="bg-pill pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full p-1">
             {axis && (
               <>
                 <button
