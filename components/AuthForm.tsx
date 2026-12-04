@@ -25,6 +25,24 @@ function GoogleIcon() {
   );
 }
 
+/**
+ * Meminta password manager browser (Chrome/Edge/Brave) menawarkan penyimpanan kredensial lewat Credential
+ * Management API. Berguna untuk SPA: deteksi otomatis browser kadang tidak mengenali login yang tidak berpindah
+ * halaman. Password hanya diserahkan ke password manager browser (sama seperti menekan "Simpan"); aplikasi
+ * tidak menyimpannya di mana pun.
+ */
+function offerToSaveCredential(email: string, password: string) {
+  try {
+    const w = window as unknown as {
+      PasswordCredential?: new (data: { id: string; password: string; name?: string }) => Credential;
+    };
+    if (!w.PasswordCredential || !navigator.credentials?.store) return;
+    void navigator.credentials.store(new w.PasswordCredential({ id: email, password, name: email })).catch(() => undefined);
+  } catch {
+    /* tidak didukung / diblokir: abaikan */
+  }
+}
+
 function rememberAudience(audience: AuthAudience) {
   if (audience === 'any') return;
   try {
@@ -113,7 +131,8 @@ export default function AuthForm({
     setPrefilled(false);
   };
 
-  const finish = () => {
+  const finish = (savePassword = false) => {
+    if (savePassword) offerToSaveCredential(email.trim(), password);
     rememberAudience(audience);
     try {
       window.localStorage.setItem(LAST_EMAIL_KEY, email.trim());
@@ -165,7 +184,7 @@ export default function AuthForm({
             return;
           }
         }
-        finish();
+        finish(true); // login email+password berhasil → tawarkan simpan sandi di browser
       } else {
         const { data, error: err } = await supabase.auth.signUp({
           email: email.trim(),
@@ -180,7 +199,7 @@ export default function AuthForm({
           return;
         }
         if (data.session) {
-          finish();
+          finish(true);
         } else {
           setInfo('Pendaftaran berhasil. Cek email Anda untuk konfirmasi, lalu masuk.');
           setMode('login');
