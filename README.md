@@ -102,6 +102,15 @@ tab **Kalender** menampilkan pesan "belum aktif" dan fitur lain tetap berjalan n
 - **Hook notifikasi:** antrean `notification_outbox` + aturan anti-spam sudah disiapkan; pengiriman email/WhatsApp
   belum ada. Lihat [NOTIFICATION_HOOKS.md](NOTIFICATION_HOOKS.md).
 
+## Layar sambutan: kalimat motivasi
+
+Di bawah kata "Welcome" tampil 7 kalimat motivasi yang berganti halus (fade + melayang vertikal, ±5 detik, urutan acak
+tanpa pengulangan langsung, font **Lora** italic). Semua kalimat bertumpuk di satu sel grid sehingga tinggi area teks
+terkunci oleh kalimat terpanjang — kartu "Observe as" tidak bergeser saat kalimat berganti. Daftar kalimat dan jeda ada di
+[config/site.ts](config/site.ts) (`WELCOME.quotes`, `WELCOME.quoteIntervalMs`). Pengguna *reduced motion* melihat satu
+kalimat tetap. Nama dosen "Sutopo Purwono Fitri, S.T., M.Eng., Ph.D." tetap tampil di judul tab, etalase publik, halaman
+login, dan navbar dashboard.
+
 ## Alur masuk (sign in) yang cepat & aman
 
 - **Sesi persisten:** sesi disimpan di cookie oleh Supabase dan dipulihkan **secara lokal** saat aplikasi dibuka

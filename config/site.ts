@@ -13,11 +13,25 @@ export const SITE = {
     'Pantau progres bimbingan Tugas Akhir: tahapan, nilai, ruang diskusi, dan notifikasi. Etalase publik ringkasan TA mahasiswa bimbingan.',
 } as const;
 
-/** Teks welcome screen. "scriptWord" memakai font kaligrafi, "restText" memakai font sans-serif. */
+/**
+ * Teks welcome screen. "scriptWord" memakai font kaligrafi (Great Vibes); "quotes" berotasi di bawahnya
+ * dengan font Lora. Ganti/tambah kalimat di sini — tinggi area teks otomatis menyesuaikan kalimat terpanjang,
+ * jadi kartu "Observe as" di bawahnya tidak bergeser saat kalimat berganti.
+ */
 export const WELCOME = {
   scriptWord: 'Welcome',
-  restText: 'guest, lecturer, & last year students',
   observeLabel: 'Observe as',
+  /** Jeda antar kalimat (ms) — diacak ±500 ms agar terasa alami */
+  quoteIntervalMs: 5000,
+  quotes: [
+    'Perjalanan ribuan mil selalu dimulai dari satu langkah pertama.',
+    'Selesai itu lebih baik daripada sempurna.',
+    'Istirahat adalah bagian dari pekerjaan, bukan tanda kamu menyerah.',
+    'Feedback is the breakfast of champions.',
+    'Smooth seas do not make skillful sailors.',
+    'Every expert was once a beginner.',
+    'Trust the process. Your time is coming.',
+  ],
 } as const;
 
 export type GateRole = 'guest' | 'student' | 'lecturer';

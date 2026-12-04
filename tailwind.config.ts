@@ -17,6 +17,7 @@ const config: Config = {
       fontFamily: {
         sans: ['var(--font-sans)', ...defaultTheme.fontFamily.sans],
         script: ['var(--font-script)', 'cursive'],
+        quote: ['var(--font-quote)', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],
       },
       keyframes: {
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },

@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Eye, GraduationCap, Presentation, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { OBSERVE_OPTIONS, SITE, WELCOME, type GateRole } from '@/config/site';
+import { OBSERVE_OPTIONS, WELCOME, type GateRole } from '@/config/site';
 import { useApp } from '@/context/AppContext';
 import AuthForm, { LAST_AUDIENCE_KEY } from './AuthForm';
 import GuestHome from './GuestHome';
 import IndustryStrip from './IndustryStrip';
+import RotatingQuote from './RotatingQuote';
 import InstallButton from './InstallButton';
 import RotatingBackground from './RotatingBackground';
 
@@ -63,16 +64,15 @@ function Welcome({ onPick, last }: { onPick: (role: GateRole) => void; last: Gat
         >
           {WELCOME.scriptWord}
         </span>
-        <span
-          className="mt-3 block text-base font-light tracking-wide text-ink sm:text-2xl [@media(max-height:560px)]:!text-base"
-          style={{ textShadow: '0 1px 10px rgba(0,0,0,0.7)' }}
-        >
-          {WELCOME.restText}
-        </span>
       </h1>
-      <p className="mt-4 max-w-xl text-sm text-ink/80" style={{ textShadow: '0 1px 8px rgba(0,0,0,0.7)' }}>
-        {SITE.showcaseTitle} · {SITE.lecturerFullName}
-      </p>
+
+      {/* Kalimat motivasi berganti halus; tinggi area terkunci oleh kalimat terpanjang → kartu di bawah tidak bergeser */}
+      <div
+        className="mt-4 w-full max-w-xl px-2 text-lg leading-snug text-ink sm:mt-5 sm:max-w-2xl sm:text-[1.65rem] sm:leading-snug [@media(max-height:560px)]:mt-2 [@media(max-height:560px)]:!text-base"
+        style={{ textShadow: '0 1px 12px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.6)' }}
+      >
+        <RotatingQuote quotes={WELCOME.quotes} intervalMs={WELCOME.quoteIntervalMs} />
+      </div>
 
       <section aria-labelledby="observe-label" className="mt-8 w-full max-w-3xl sm:mt-10 [@media(max-height:560px)]:mt-5">
         <h2
