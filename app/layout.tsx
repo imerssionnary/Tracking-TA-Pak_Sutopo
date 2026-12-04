@@ -1,11 +1,17 @@
 import type { Metadata, Viewport } from 'next';
+import { Great_Vibes, Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { SITE } from '@/config/site';
 import { AppProvider } from '@/context/AppContext';
 import './globals.css';
 
+// Font kaligrafi untuk kata "Welcome", dan sans-serif bersih untuk teks lainnya
+const script = Great_Vibes({ subsets: ['latin'], weight: '400', variable: '--font-script', display: 'swap' });
+const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
+
 export const metadata: Metadata = {
-  title: 'Tracking Bimbingan TA - Bimbingan Pak Sutopo',
-  description: 'Pantau progres bimbingan Tugas Akhir: tahapan, nilai, ruang diskusi, dan notifikasi.',
+  title: SITE.metaTitle,
+  description: SITE.metaDescription,
 };
 
 export const viewport: Viewport = {
@@ -15,8 +21,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="id">
-      <body>
+    <html lang="id" className={`${script.variable} ${sans.variable}`}>
+      <body className="font-sans">
         <AppProvider>{children}</AppProvider>
       </body>
     </html>

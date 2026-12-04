@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { BookOpenCheck, GraduationCap, LogOut, Palette, ShieldCheck, User } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { SITE } from '@/config/site';
 import { useApp } from '@/context/AppContext';
 import { displayName } from '@/lib/mappers';
 import { initials } from '@/lib/format';
@@ -31,8 +32,8 @@ export default function Navbar({ minimal = false }: { minimal?: boolean }) {
             <BookOpenCheck size={20} />
           </span>
           <div className="min-w-0 leading-tight">
-            <h1 className="truncate text-sm font-semibold sm:text-base">Tracking Bimbingan TA</h1>
-            <p className="truncate text-xs text-muted">Bimbingan Pak Sutopo</p>
+            <h1 className="truncate text-sm font-semibold sm:text-base">{SITE.appName}</h1>
+            <p className="truncate text-xs text-muted">{SITE.lecturerFullName}</p>
           </div>
         </div>
 

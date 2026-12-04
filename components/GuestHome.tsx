@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpenCheck, Loader2, LogIn, Lock, X } from 'lucide-react';
+import { ArrowLeft, BookOpenCheck, Loader2, LogIn, Lock, X } from 'lucide-react';
+import { SITE } from '@/config/site';
 import { getBrowserClient } from '@/lib/supabase/client';
 import { initials } from '@/lib/format';
 import type { PublicStudentRow } from '@/types/database';
@@ -28,13 +29,13 @@ function StudentModal({ student, onClose }: { student: PublicStudentRow; onClose
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
+      className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       role="dialog"
       aria-modal="true"
       aria-label={`Ringkasan TA ${student.full_name}`}
     >
-      <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border bg-surface p-5 shadow-2xl sm:rounded-2xl">
+      <div className="glass-strong animate-slide-up max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl p-5 shadow-2xl sm:rounded-2xl">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent-soft font-semibold text-accent">
@@ -84,7 +85,7 @@ function StudentModal({ student, onClose }: { student: PublicStudentRow; onClose
 }
 
 /** Etalase publik (Guest): hanya data ringkas dari fungsi get_public_showcase() */
-export default function GuestHome() {
+export default function GuestHome({ onBack }: { onBack?: () => void }) {
   const [students, setStudents] = useState<PublicStudentRow[] | null>(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<PublicStudentRow | null>(null);
@@ -108,17 +109,30 @@ export default function GuestHome() {
   }, []);
 
   return (
-    <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b bg-surface">
+    <div className="relative z-10 min-h-dvh pb-14">
+      <header className="glass sticky top-0 z-30 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-3 sm:px-6">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-app">
-            <BookOpenCheck size={22} />
-          </span>
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Kembali ke halaman sambutan"
+              title="Kembali ke halaman sambutan"
+              className="btn btn-secondary h-10 w-10 shrink-0 !p-0"
+            >
+              <ArrowLeft size={18} />
+            </button>
+          ) : (
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-app">
+              <BookOpenCheck size={22} />
+            </span>
+          )}
           <h1 className="min-w-0 flex-1 text-sm font-semibold leading-snug sm:text-lg">
-            Tracking &amp; Etalase Bimbingan Tugas Akhir — Dr. Ir. Sutopo
+            {SITE.showcaseTitle} — {SITE.lecturerFullName}
           </h1>
           <Link href="/login" className="btn btn-primary shrink-0">
-            <LogIn size={16} /> Masuk / Daftar
+            <LogIn size={16} /> <span className="hidden sm:inline">Masuk / Daftar</span>
+            <span className="sm:hidden">Masuk</span>
           </Link>
         </div>
       </header>
@@ -155,7 +169,7 @@ export default function GuestHome() {
                 key={s.id}
                 type="button"
                 onClick={() => setSelected(s)}
-                className="card flex flex-col p-4 text-left transition hover:bg-surface2"
+                className="glass flex flex-col rounded-xl p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]"
               >
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft font-semibold text-accent">

@@ -3,10 +3,10 @@
 import { Clock, ListChecks, Loader2, TriangleAlert, User, UserCog, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp, type CoordTab } from '@/context/AppContext';
-import GuestHome from './GuestHome';
 import MilestoneManager from './MilestoneManager';
 import MonitorView from './MonitorView';
 import Navbar from './Navbar';
+import PublicGate from './PublicGate';
 import SetupNotice from './SetupNotice';
 import StudentProgress from './StudentProgress';
 import UserManager from './UserManager';
@@ -25,20 +25,22 @@ function Centered({ children }: { children: React.ReactNode }) {
 export default function AppShell() {
   const { status, role, userId, me, coordTab, setCoordTab, actionError, clearActionError, signOut } = useApp();
 
-  // Pengunjung tanpa login: etalase publik (tanpa data bimbingan)
-  if (status === 'signedout') return <GuestHome />;
+  // Pengunjung tanpa login: welcome screen → etalase publik / login per peran
+  if (status === 'signedout') return <PublicGate />;
+  // Menunggu pengecekan sesi: jangan tampilkan apa pun selain indikator (hindari kilatan navbar)
+  if (status === 'loading') {
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <Loader2 className="animate-spin text-accent" />
+      </div>
+    );
+  }
 
   let body: React.ReactNode;
   if (status === 'unconfigured') {
     body = (
       <Centered>
         <SetupNotice />
-      </Centered>
-    );
-  } else if (status === 'loading') {
-    body = (
-      <Centered>
-        <Loader2 className="animate-spin text-accent" />
       </Centered>
     );
   } else if (status === 'noprofile') {

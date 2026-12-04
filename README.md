@@ -1,4 +1,4 @@
-# Tracking Bimbingan TA — Bimbingan Pak Sutopo
+# Tracking Bimbingan TA — Sutopo Purwono Fitri, S.T., M.Eng., Ph.D.
 
 Next.js (App Router) + TypeScript + Tailwind CSS + Supabase (Auth, Postgres, Realtime).
 
