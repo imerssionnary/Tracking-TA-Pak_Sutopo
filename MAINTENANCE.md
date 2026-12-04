@@ -67,6 +67,7 @@ Titik sentuh pihak ketiga yang sah (baseline saat ini — hal lain dianggap temu
 | Google OAuth | Hanya saat pengguna menekan "Lanjutkan dengan Google" |
 | Google Fonts | Diunduh saat build lalu di-host sendiri oleh `next/font` (tidak ada request font saat runtime) |
 | Vercel | Hosting |
+| Suara ambient | Dibuat lokal (Web Audio API); tidak ada sumber audio eksternal. Track tambahan hanya dari `/public/audio` (lihat `config/ambient.ts`) |
 | `calendar.google.com` | Hanya tautan keluar "Tambah ke Google Calendar" (URL template; tidak ada skrip/API Google dimuat) |
 
 Langkah pengecekan:

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Great_Vibes, Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { SITE } from '@/config/site';
+import AmbientBoot from '@/components/AmbientBoot';
 import PwaRegister from '@/components/PwaRegister';
 import { AppProvider } from '@/context/AppContext';
 import './globals.css';
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="font-sans">
         <AppProvider>{children}</AppProvider>
         <PwaRegister />
+        <AmbientBoot />
       </body>
     </html>
   );

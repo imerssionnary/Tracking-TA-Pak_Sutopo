@@ -8,6 +8,7 @@ import { useApp } from '@/context/AppContext';
 import { displayName } from '@/lib/mappers';
 import { initials } from '@/lib/format';
 import type { Role } from '@/types';
+import AmbientControl from './AmbientControl';
 import InstallButton from './InstallButton';
 import NotificationBell from './NotificationBell';
 import ThemeSettingsModal from './ThemeSettingsModal';
@@ -65,6 +66,7 @@ export default function Navbar({ minimal = false }: { minimal?: boolean }) {
                 <Palette size={18} />
               </button>
             )}
+            {ready && !minimal && <AmbientControl variant="navbar" />}
             {ready && !minimal && <InstallButton compact />}
             {ready && !minimal && <NotificationBell />}
             <button

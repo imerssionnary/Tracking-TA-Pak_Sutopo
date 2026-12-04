@@ -10,6 +10,7 @@ import {
   type Focus,
 } from '@/config/backgrounds';
 import { BACKGROUND_INTERVAL_MS, BACKGROUND_PAN_STEP } from '@/config/site';
+import AmbientControl from './AmbientControl';
 
 /** Layar dianggap "portrait" (HP / desktop-view di HP) bila lebar ÷ tinggi < 4:5 */
 const PORTRAIT_MAX_RATIO = 0.8;
@@ -225,6 +226,8 @@ export default function RotatingBackground() {
             </span>
           </p>
 
+          <div className="pointer-events-none flex shrink-0 items-center gap-2">
+          <AmbientControl variant="bar" />
           <div className="bg-pill pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full p-1">
             {axis && (
               <>
@@ -271,6 +274,7 @@ export default function RotatingBackground() {
                 <RefreshCw size={14} />
               </button>
             )}
+          </div>
           </div>
         </div>
       )}
