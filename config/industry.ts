@@ -44,6 +44,8 @@ export const SECTOR_LABEL: Record<IndustrySector, string> = {
 export const INDUSTRY_STRIP = {
   /** Judul kecil di sisi kiri strip */
   label: 'Inspirasi industri',
+  /** Waktu (detik) untuk satu putaran penuh daftar; makin besar makin pelan */
+  speedSeconds: 48,
   /** Catatan kaki — jaga tetap singkat */
   disclaimer: 'Nama perusahaan hanya sebagai inspirasi bidang industri; bukan afiliasi atau endorsement. Ikon bersifat generik.',
 } as const;

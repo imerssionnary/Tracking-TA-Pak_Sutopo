@@ -102,14 +102,22 @@ tab **Kalender** menampilkan pesan "belum aktif" dan fitur lain tetap berjalan n
 - **Hook notifikasi:** antrean `notification_outbox` + aturan anti-spam sudah disiapkan; pengiriman email/WhatsApp
   belum ada. Lihat [NOTIFICATION_HOOKS.md](NOTIFICATION_HOOKS.md).
 
-## Suara alam (ambient)
+## Suara alam & musik latar (ambient)
 
 Tombol speaker + pengaturan ada di bar bawah (halaman publik & login) dan di navbar setelah login.
-- Suara **dibuat langsung di perangkat** dengan Web Audio API (angin pegunungan, ombak pantai, area turbin): tanpa
-  unduhan, tanpa tautan eksternal, tanpa iklan. Level dibatasi (kompresor + batas gain), dan volume awal pelan.
+- Suara **dibuat langsung di perangkat** dengan Web Audio API: tanpa unduhan, tanpa tautan eksternal, tanpa iklan.
+  - *Suara Alam:* Angin Pegunungan, Ombak Pantai, Area Turbin.
+  - *Musik Latar:* **Lofi Chill** (±74 BPM, piano hangat, derak vinil) dan **Jazz Malam** (±104 BPM swing, walking bass,
+    ride, piano akor 7th/9th). Musiknya dihasilkan secara acak dari progresi akor umum — bukan cuplikan lagu siapa pun.
+  - Level dibatasi (kompresor + batas gain), dan volume awal pelan.
+- Pilihan suara, volume, dan status menyala **bertahan** saat berpindah Welcome → Guest → login → aplikasi (mesin audio
+  hidup di luar komponen React). Satu-satunya pengecualian: login Google memuat ulang halaman penuh; setelah kembali,
+  ketukan pertama melanjutkan suara.
 - **Tidak pernah berbunyi sendiri.** Baru mulai setelah Anda menekan tombol suara. Bila Anda sebelumnya menyalakannya,
   ketukan/klik pertama pada kunjungan berikutnya melanjutkan suara (kebijakan autoplay browser dipatuhi).
 - Volume, pilihan suara, dan status "ingin menyala" disimpan di `localStorage` (`ta-ambient-v1`).
+- Strip **Inspirasi industri** berjalan sebagai marquee (kanan → kiri), berhenti saat kursor/fokus/sentuhan, dan mati
+  untuk pengguna *reduced motion*. Daftar & kecepatan: [config/industry.ts](config/industry.ts).
 - Mengubah/menambah pilihan: [config/ambient.ts](config/ambient.ts). Track audio lokal opsional: taruh berkas di
   `public/audio/` lalu daftarkan di `LOCAL_TRACKS` (hanya path lokal yang diterima).
 - Bila Web Audio diblokir/tidak didukung, tombol otomatis disembunyikan dan tidak ada error konsol.

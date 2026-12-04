@@ -1,4 +1,5 @@
 import { AMBIENT, LOCAL_TRACKS, SYNTH_PRESETS, type AmbientPresetInfo } from '@/config/ambient';
+import { MUSIC_BUILDERS } from './ambient-music';
 import { BUILDERS, makePinkNoise } from './ambient-presets';
 
 /**
@@ -25,6 +26,8 @@ interface Prefs {
 interface Layer {
   gain: GainNode;
   nodes: AudioScheduledSourceNode[];
+  /** menghentikan penjadwal musik (bila preset berupa musik) */
+  cleanup?: () => void;
 }
 
 const listeners = new Set<() => void>();
@@ -58,7 +61,7 @@ export const getAmbientServerState = () => SERVER_STATE;
 /** Daftar pilihan suara: preset sintetis + track lokal (jika ada) */
 export const ambientOptions = (): AmbientPresetInfo[] => [
   ...SYNTH_PRESETS,
-  ...LOCAL_TRACKS.map(({ id, label, description }) => ({ id: `track:${id}`, label, description })),
+  ...LOCAL_TRACKS.map(({ id, label, description }) => ({ id: `track:${id}`, label, description, group: 'musik' as const })),
 ];
 
 /** Hanya path lokal yang diizinkan — tautan eksternal (http/https, //, data:) ditolak */
@@ -130,6 +133,7 @@ function applyMaster() {
 function disposeLayer(l: Layer | null, fade: boolean) {
   if (!l || !ctx) return;
   const c = ctx;
+  l.cleanup?.(); // hentikan penjadwalan nada baru; nada yang sudah terjadwal ikut memudar bersama layer
   const done = () => {
     l.nodes.forEach((n) => {
       try {
@@ -156,17 +160,30 @@ function disposeLayer(l: Layer | null, fade: boolean) {
 }
 
 function mountSynth(id: string) {
-  const build = BUILDERS[id];
-  if (!ctx || !master || !noise || !build) return;
+  const ambientBuild = BUILDERS[id];
+  const musicBuild = MUSIC_BUILDERS[id];
+  if (!ctx || !master || !noise || (!ambientBuild && !musicBuild)) return;
   const c = ctx;
   const g = c.createGain();
   g.gain.setValueAtTime(0, c.currentTime);
   g.gain.linearRampToValueAtTime(1, c.currentTime + AMBIENT.fadeSeconds); // fade-in lembut
   g.connect(master);
   const nodes: AudioScheduledSourceNode[] = [];
-  build(c, g, noise, nodes);
+  let cleanup: (() => void) | undefined;
+
+  if (ambientBuild) {
+    ambientBuild(c, g, noise, nodes);
+  } else {
+    // musik: sequencer menjadwalkan nada ±0,35 dtk ke depan memakai jam audio
+    const seq = musicBuild(c, g, noise);
+    const tick = () => seq.scheduleUntil(c.currentTime + 0.35);
+    tick();
+    const timer = setInterval(tick, 80);
+    cleanup = () => clearInterval(timer);
+  }
+
   const old = layer;
-  layer = { gain: g, nodes };
+  layer = { gain: g, nodes, cleanup };
   disposeLayer(old, true);
 }
 

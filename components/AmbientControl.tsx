@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { AMBIENT_GROUP_LABEL } from '@/config/ambient';
 import {
   ambientOptions,
   getAmbientServerState,
@@ -41,6 +42,11 @@ export default function AmbientControl({ variant }: { variant: 'bar' | 'navbar' 
 
   if (!a.supported) return null;
 
+  const options = ambientOptions();
+  const groups = (['alam', 'musik'] as const)
+    .map((group) => ({ group, items: options.filter((o) => o.group === group) }))
+    .filter((g) => g.items.length > 0);
+
   const isBar = variant === 'bar';
   const btn = isBar
     ? 'flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white'
@@ -76,9 +82,9 @@ export default function AmbientControl({ variant }: { variant: 'bar' | 'navbar' 
       </div>
 
       {open && (
-        <div role="dialog" aria-label="Pengaturan suara alam" className={`${panel} glass-strong rounded-2xl p-4 text-ink shadow-2xl`}>
+        <div role="dialog" aria-label="Pengaturan suara alam" className={`${panel} glass-strong max-h-[70dvh] overflow-y-auto rounded-2xl p-4 text-ink shadow-2xl`}>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Suara Alam</h2>
+            <h2 className="text-sm font-semibold">Suara &amp; Musik</h2>
             <button
               type="button"
               onClick={() => void toggleAmbient()}
@@ -105,34 +111,44 @@ export default function AmbientControl({ variant }: { variant: 'bar' | 'navbar' 
             className="mb-4 w-full accent-[var(--accent)]"
           />
 
-          <div role="radiogroup" aria-label="Pilihan suara" className="space-y-1">
-            {ambientOptions().map((o) => {
-              const selected = a.preset === o.id;
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => void setAmbientPreset(o.id)}
-                  className={`flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left transition ${
-                    selected ? 'border-[var(--accent)] bg-accent-soft' : 'border-transparent hover:bg-surface2'
-                  }`}
-                >
-                  <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center text-accent">
-                    {selected && <Check size={14} />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium">{o.label}</span>
-                    <span className="block text-xs text-muted">{o.description}</span>
-                  </span>
-                </button>
-              );
-            })}
+          <div role="radiogroup" aria-label="Pilihan suara">
+            {groups.map(({ group, items }) => (
+              <div key={group} className="mb-1">
+                <p className="px-1 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  {AMBIENT_GROUP_LABEL[group]}
+                </p>
+                <div className="space-y-1">
+                  {items.map((o) => {
+                    const selected = a.preset === o.id;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => void setAmbientPreset(o.id)}
+                        className={`flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left transition ${
+                          selected ? 'border-[var(--accent)] bg-accent-soft' : 'border-transparent hover:bg-surface2'
+                        }`}
+                      >
+                        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center text-accent">
+                          {selected && <Check size={14} />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium">{o.label}</span>
+                          <span className="block text-xs text-muted">{o.description}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
 
           <p className="mt-3 text-[11px] leading-snug text-muted">
-            Dibuat langsung di perangkat Anda (tanpa unduhan). Tidak pernah berbunyi sebelum Anda menyalakannya.
+            Seluruh suara & musik dibuat langsung di perangkat Anda (tanpa unduhan atau tautan luar). Tidak pernah
+            berbunyi sebelum Anda menyalakannya, dan tetap menyala saat Anda berpindah halaman.
           </p>
         </div>
       )}

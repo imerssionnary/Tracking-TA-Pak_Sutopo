@@ -11,17 +11,30 @@
  *    mengetuk apa pun pada kunjungan berikutnya HANYA bila pengguna sendiri sebelumnya menyalakan suara.
  */
 
+export type AmbientGroup = 'alam' | 'musik';
+
 export interface AmbientPresetInfo {
   id: string;
   label: string;
   description: string;
+  group: AmbientGroup;
 }
 
-/** Preset sintetis bawaan (dibangun di lib/ambient-presets.ts; `id` harus sama) */
+export const AMBIENT_GROUP_LABEL: Record<AmbientGroup, string> = {
+  alam: 'Suara Alam',
+  musik: 'Musik Latar',
+};
+
+/**
+ * Preset sintetis bawaan. `id` harus sama dengan kunci di lib/ambient-presets.ts (suara alam)
+ * atau lib/ambient-music.ts (musik). Semuanya dibangkitkan di perangkat: tanpa berkas, tanpa tautan.
+ */
 export const SYNTH_PRESETS: AmbientPresetInfo[] = [
-  { id: 'angin', label: 'Angin Pegunungan', description: 'Hembusan angin lembut yang naik-turun perlahan' },
-  { id: 'pantai', label: 'Ombak Pantai', description: 'Deburan ombak yang datang dan pergi' },
-  { id: 'turbin', label: 'Area Turbin', description: 'Angin dengan putaran bilah turbin yang halus' },
+  { id: 'angin', label: 'Angin Pegunungan', description: 'Hembusan angin lembut yang naik-turun perlahan', group: 'alam' },
+  { id: 'pantai', label: 'Ombak Pantai', description: 'Deburan ombak yang datang dan pergi', group: 'alam' },
+  { id: 'turbin', label: 'Area Turbin', description: 'Angin dengan putaran bilah turbin yang halus', group: 'alam' },
+  { id: 'lofi', label: 'Lofi Chill', description: 'Beat santai, piano hangat, dan derak vinil', group: 'musik' },
+  { id: 'jazz', label: 'Jazz Malam', description: 'Walking bass, ride swing, dan piano akor 7th/9th', group: 'musik' },
 ];
 
 /**
@@ -29,7 +42,7 @@ export const SYNTH_PRESETS: AmbientPresetInfo[] = [
  *   { id: 'hutan', label: 'Hutan Pagi', description: 'Rekaman lisensi bebas', src: '/audio/hutan.mp3' }
  * Pastikan Anda memiliki hak pakai berkasnya dan isinya aman (tanpa iklan/konten terlarang).
  */
-export interface AmbientTrack extends AmbientPresetInfo {
+export interface AmbientTrack extends Omit<AmbientPresetInfo, 'group'> {
   src: string;
 }
 export const LOCAL_TRACKS: AmbientTrack[] = [];
