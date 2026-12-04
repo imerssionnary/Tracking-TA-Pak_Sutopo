@@ -22,8 +22,14 @@ const config: Config = {
           from: { opacity: '0', transform: 'translateY(18px)' },
           to: { opacity: '1', transform: 'translateY(0)' },
         },
+        // Gerak latar yang ringan: skala 1.05 menyisakan ±2.5% ruang geser, jadi tepi gambar tidak pernah terbuka
+        'bg-drift': {
+          from: { transform: 'translate3d(0, 0, 0) scale(1.05)' },
+          to: { transform: 'translate3d(-1.6%, -1%, 0) scale(1.05)' },
+        },
       },
       animation: {
+        'bg-drift': 'bg-drift 45s ease-in-out infinite alternate',
         'fade-in': 'fade-in 350ms ease-out both',
         'fade-out': 'fade-out 220ms ease-in both',
         'slide-up': 'slide-up 450ms cubic-bezier(0.22, 1, 0.36, 1) both',

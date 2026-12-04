@@ -120,7 +120,7 @@ export default function AppShell() {
           </div>
         </div>
       )}
-      <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6">{body}</main>
+      <main className="safe-x mx-auto max-w-7xl py-4">{body}</main>
     </div>
   );
 }

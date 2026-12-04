@@ -111,7 +111,7 @@ export default function GuestHome({ onBack }: { onBack?: () => void }) {
   return (
     <div className="relative z-10 min-h-dvh pb-14">
       <header className="glass sticky top-0 z-30 rounded-none border-x-0 border-t-0">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-3 sm:px-6">
+        <div className="safe-x mx-auto flex max-w-7xl items-center gap-3 py-3">
           {onBack ? (
             <button
               type="button"
@@ -137,8 +137,8 @@ export default function GuestHome({ onBack }: { onBack?: () => void }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
-        <p className="mb-5 max-w-3xl text-sm text-muted">
+      <main className="safe-x mx-auto max-w-7xl py-6">
+        <p className="mb-5 max-w-3xl text-sm text-ink/85" style={{ textShadow: '0 1px 8px rgba(0,0,0,0.65)' }}>
           Ringkasan topik dan progres umum Tugas Akhir mahasiswa bimbingan. Klik kartu untuk melihat ringkasan; detail
           bimbingan hanya tersedia setelah login.
         </p>

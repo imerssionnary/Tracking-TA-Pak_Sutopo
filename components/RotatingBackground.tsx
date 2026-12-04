@@ -1,9 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
-import { BACKGROUNDS } from '@/config/backgrounds';
-import { BACKGROUND_INTERVAL_MS } from '@/config/site';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Play, RefreshCw } from 'lucide-react';
+import {
+  BACKGROUNDS,
+  DEFAULT_FOCUS,
+  DEFAULT_FOCUS_PORTRAIT,
+  type BackgroundItem,
+  type Focus,
+} from '@/config/backgrounds';
+import { BACKGROUND_INTERVAL_MS, BACKGROUND_PAN_STEP } from '@/config/site';
+
+/** Layar dianggap "portrait" (HP / desktop-view di HP) bila lebar ÷ tinggi < 4:5 */
+const PORTRAIT_MAX_RATIO = 0.8;
 
 function preload(src: string): Promise<void> {
   return new Promise((resolve) => {
@@ -14,35 +23,75 @@ function preload(src: string): Promise<void> {
   });
 }
 
+function useViewport() {
+  const [vp, setVp] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const update = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
+  return vp;
+}
+
+/** Pilih varian gambar (landscape/portrait) + fokus + rasio sesuai bentuk layar */
+function resolve(item: BackgroundItem, portrait: boolean) {
+  const usePortrait = portrait && Boolean(item.srcPortrait);
+  return {
+    src: usePortrait ? (item.srcPortrait as string) : item.src,
+    ratio: usePortrait ? (item.ratioPortrait ?? 9 / 16) : (item.ratio ?? 16 / 9),
+    focus: usePortrait ? (item.focusPortrait ?? DEFAULT_FOCUS_PORTRAIT) : (item.focus ?? DEFAULT_FOCUS),
+  };
+}
+
+const clamp = (n: number) => Math.min(100, Math.max(0, n));
+
 /**
  * Latar berganti (crossfade) bergaya tab baru browser.
- * - Mulai dari latar acak setiap kali halaman dibuka.
- * - Gambar dimuat SETELAH render awal (tidak memblokir tampilan), gambar berikutnya di-preload.
- * - Overlay gelap berbasis warna tema menjaga kontras teks.
+ * - <img object-fit: cover> + titik fokus per aset & varian portrait khusus layar tinggi → tidak terpotong parah.
+ * - Gerak halus (drift) memakai transform GPU dengan skala ekstra, jadi tepinya tidak pernah terbuka.
+ * - Kontrol kecil: geser sudut pandang, jeda/putar, ganti latar. Lapisan latar tidak menangkap klik.
  */
 export default function RotatingBackground() {
   const total = BACKGROUNDS.length;
-  // dua lapisan untuk crossfade: lapisan aktif opacity 1, yang lain 0
+  const vp = useViewport();
+  const portrait = vp.w > 0 && vp.h > 0 && vp.w / vp.h < PORTRAIT_MAX_RATIO;
+  const portraitRef = useRef(portrait);
+  portraitRef.current = portrait;
+
   const [slots, setSlots] = useState<[number | null, number | null]>([null, null]);
   const [active, setActive] = useState<0 | 1>(0);
-  const state = useRef({ active: 0 as 0 | 1, index: -1, busy: false });
+  const [pos, setPos] = useState<[Focus, Focus]>([DEFAULT_FOCUS, DEFAULT_FOCUS]);
+  const [paused, setPaused] = useState(false);
+  const live = useRef({ active: 0 as 0 | 1, index: -1, busy: false });
 
   const show = useCallback(
     async (index: number) => {
-      if (total === 0 || state.current.busy) return;
-      state.current.busy = true;
-      await preload(BACKGROUNDS[index].src);
-      const next = state.current.active === 0 ? 1 : 0;
+      if (total === 0 || live.current.busy) return;
+      live.current.busy = true;
+      await preload(resolve(BACKGROUNDS[index], portraitRef.current).src);
+      // hitung ulang setelah preload: bentuk layar bisa berubah selama gambar dimuat
+      const r = resolve(BACKGROUNDS[index], portraitRef.current);
+      const next = live.current.active === 0 ? 1 : 0;
       setSlots((prev) => {
         const copy: [number | null, number | null] = [prev[0], prev[1]];
         copy[next] = index;
         return copy;
       });
-      // satu frame agar browser sempat memasang gambar sebelum fade dimulai
+      setPos((prev) => {
+        const copy: [Focus, Focus] = [prev[0], prev[1]];
+        copy[next] = r.focus;
+        return copy;
+      });
+      // satu frame agar gambar terpasang sebelum fade dimulai
       requestAnimationFrame(() => {
-        state.current.active = next;
-        state.current.index = index;
-        state.current.busy = false;
+        live.current.active = next;
+        live.current.index = index;
+        live.current.busy = false;
         setActive(next);
       });
     },
@@ -51,51 +100,112 @@ export default function RotatingBackground() {
 
   const next = useCallback(() => {
     if (total < 2) return;
-    show((state.current.index + 1) % total);
+    show((live.current.index + 1) % total);
   }, [show, total]);
 
-  // Pilih latar acak setelah render pertama; lalu putar otomatis
+  // Latar acak setelah render pertama & setelah ukuran layar diketahui (agar varian portrait/landscape tepat)
+  const measured = vp.w > 0;
+  const started = useRef(false);
   useEffect(() => {
-    if (total === 0) return;
+    if (total === 0 || !measured || started.current) return;
+    started.current = true;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPaused(true);
     show(Math.floor(Math.random() * total));
+  }, [show, total, measured]);
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (BACKGROUND_INTERVAL_MS <= 0 || reduceMotion || total < 2) return;
+  // Putar otomatis (berhenti saat dijeda / tab tersembunyi)
+  useEffect(() => {
+    if (BACKGROUND_INTERVAL_MS <= 0 || paused || total < 2) return;
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') next();
     }, BACKGROUND_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [show, next, total]);
+  }, [paused, next, total]);
 
-  const current = slots[active] !== null ? BACKGROUNDS[slots[active] as number] : null;
+  // Layar berputar / berganti bentuk → kembalikan fokus ke default varian yang baru
+  const portraitKey = portrait ? 'p' : 'l';
+  useEffect(() => {
+    setPos((prev) => {
+      const out: [Focus, Focus] = [prev[0], prev[1]];
+      ([0, 1] as const).forEach((i) => {
+        const idx = slots[i];
+        if (idx !== null) out[i] = resolve(BACKGROUNDS[idx], portraitRef.current).focus;
+      });
+      return out;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portraitKey]);
+
+  const currentIdx = slots[active];
+  const current = currentIdx !== null ? BACKGROUNDS[currentIdx] : null;
+  const currentRes = current ? resolve(current, portrait) : null;
+
+  // Arah geser yang tersedia: gambar lebih lebar dari layar → geser horizontal; lebih tinggi → vertikal
+  let axis: 'x' | 'y' | null = null;
+  if (currentRes && vp.w > 0 && vp.h > 0) {
+    const vr = vp.w / vp.h;
+    if (vr < currentRes.ratio * 0.97) axis = 'x';
+    else if (vr > currentRes.ratio * 1.03) axis = 'y';
+  }
+  const cur = pos[active];
+  const value = axis ? cur[axis] : 50;
+
+  const pan = (dir: -1 | 1) => {
+    if (!axis) return;
+    setPos((prev) => {
+      const copy: [Focus, Focus] = [prev[0], prev[1]];
+      copy[active] = { ...prev[active], [axis as 'x' | 'y']: clamp(prev[active][axis as 'x' | 'y'] + dir * BACKGROUND_PAN_STEP) };
+      return copy;
+    });
+  };
+
+  const btn =
+    'pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white/90 backdrop-blur-sm transition hover:bg-black/60 disabled:opacity-35 disabled:hover:bg-black/40';
 
   return (
     <>
-      <div aria-hidden className="fixed inset-0 z-0 overflow-hidden bg-app">
-        {[0, 1].map((i) => (
-          <div
-            key={i}
-            className="absolute inset-0 bg-cover bg-center transition-opacity duration-[1600ms] ease-in-out motion-reduce:transition-none"
-            style={{
-              opacity: active === i && slots[i] !== null ? 1 : 0,
-              backgroundImage: slots[i] !== null ? `url(${BACKGROUNDS[slots[i] as number].src})` : undefined,
-            }}
-          />
-        ))}
-        {/* Overlay gelap + gradasi agar teks tetap kontras */}
+      {/* Lapisan latar: tidak menangkap klik, tinggi 100lvh agar tidak "melompat" saat address bar HP bergeser */}
+      <div aria-hidden className="bg-layer z-0 overflow-hidden bg-app">
+        <div
+          className="absolute inset-0 animate-bg-drift will-change-transform motion-reduce:animate-none"
+          style={{ animationPlayState: paused ? 'paused' : 'running' }}
+        >
+          {([0, 1] as const).map((i) => {
+            const idx = slots[i];
+            if (idx === null) return null;
+            const r = resolve(BACKGROUNDS[idx], portrait);
+            return (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={i}
+                src={r.src}
+                alt=""
+                draggable={false}
+                decoding="async"
+                className="absolute inset-0 h-full w-full select-none object-cover"
+                style={{
+                  opacity: active === i ? 1 : 0,
+                  objectPosition: `${pos[i].x}% ${pos[i].y}%`,
+                  transition: 'opacity 1600ms ease-in-out, object-position 700ms ease',
+                }}
+              />
+            );
+          })}
+        </div>
+        {/* Overlay gelap + gradasi agar teks tetap kontras di semua latar */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent) 0%, color-mix(in srgb, var(--bg) 48%, transparent) 40%, color-mix(in srgb, var(--bg) 82%, transparent) 100%)',
+              'linear-gradient(to bottom, color-mix(in srgb, var(--bg) 64%, transparent) 0%, color-mix(in srgb, var(--bg) 50%, transparent) 42%, color-mix(in srgb, var(--bg) 84%, transparent) 100%)',
           }}
         />
       </div>
 
       {current && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 px-3 pb-2 text-[11px] text-ink/70 sm:px-5">
-          <p className="min-w-0 truncate rounded-md bg-black/30 px-2 py-1 backdrop-blur-sm">
-            <span className="font-medium text-ink/90">{current.title}</span>
+        <div className="bg-controls pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between gap-2 text-[11px] text-white/75">
+          <p className="min-w-0 truncate rounded-md bg-black/35 px-2 py-1 backdrop-blur-sm">
+            <span className="font-medium text-white/90">{current.title}</span>
             {' · '}
             {current.credit.url ? (
               <a
@@ -110,17 +220,54 @@ export default function RotatingBackground() {
               current.credit.text
             )}
           </p>
-          {total > 1 && (
+
+          <div className="pointer-events-none flex shrink-0 items-center gap-1.5">
+            {axis && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => pan(-1)}
+                  disabled={value <= 0}
+                  aria-label={axis === 'x' ? 'Geser latar ke kiri' : 'Geser latar ke atas'}
+                  title={axis === 'x' ? 'Lihat sisi kiri latar' : 'Lihat bagian atas latar'}
+                  className={btn}
+                >
+                  {axis === 'x' ? <ChevronLeft size={16} /> : <ChevronUp size={16} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pan(1)}
+                  disabled={value >= 100}
+                  aria-label={axis === 'x' ? 'Geser latar ke kanan' : 'Geser latar ke bawah'}
+                  title={axis === 'x' ? 'Lihat sisi kanan latar' : 'Lihat bagian bawah latar'}
+                  className={btn}
+                >
+                  {axis === 'x' ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+                </button>
+              </>
+            )}
             <button
               type="button"
-              onClick={next}
-              aria-label="Ganti latar belakang"
-              title="Ganti latar belakang"
-              className="pointer-events-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/35 text-ink/90 backdrop-blur-sm transition hover:bg-black/55"
+              onClick={() => setPaused((p) => !p)}
+              aria-pressed={paused}
+              aria-label={paused ? 'Putar animasi latar' : 'Jeda animasi latar'}
+              title={paused ? 'Putar animasi latar' : 'Jeda animasi latar'}
+              className={btn}
             >
-              <RefreshCw size={14} />
+              {paused ? <Play size={14} /> : <Pause size={14} />}
             </button>
-          )}
+            {total > 1 && (
+              <button
+                type="button"
+                onClick={next}
+                aria-label="Ganti latar belakang"
+                title="Ganti latar belakang"
+                className={btn}
+              >
+                <RefreshCw size={14} />
+              </button>
+            )}
+          </div>
         </div>
       )}
     </>

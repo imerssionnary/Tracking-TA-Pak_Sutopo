@@ -31,3 +31,6 @@ export const OBSERVE_OPTIONS: { id: GateRole; label: string; description: string
 
 /** Interval pergantian latar otomatis (ms). Isi 0 untuk mematikan pergantian otomatis. */
 export const BACKGROUND_INTERVAL_MS = 25_000;
+
+/** Besar satu langkah geser sudut pandang latar (poin persen object-position, 0–100) */
+export const BACKGROUND_PAN_STEP = 25;

@@ -52,24 +52,38 @@ function AuthModal({ role, onClose }: { role: 'student' | 'lecturer'; onClose: (
 
 function Welcome({ onPick }: { onPick: (role: GateRole) => void }) {
   return (
-    <main className="relative z-10 flex min-h-dvh flex-col items-center justify-center px-4 py-12 text-center">
+    <main
+      className="safe-x relative z-10 flex min-h-dvh flex-col items-center justify-center text-center"
+      // jarak atas/bawah mengikuti area aman HP; bawah lebih lega agar tidak tertutup kontrol latar
+      style={{
+        paddingTop: 'max(2.5rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(4.5rem, calc(env(safe-area-inset-bottom) + 3.5rem))',
+      }}
+    >
       <h1>
         <span
-          className="font-script block text-[4.5rem] leading-none sm:text-[7rem]"
-          style={{ textShadow: '0 4px 22px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.6)' }}
+          className="font-script block text-[4rem] leading-none sm:text-[7rem] [@media(max-height:560px)]:!text-[3rem]"
+          style={{ textShadow: '0 4px 22px rgba(0,0,0,0.6), 0 1px 2px rgba(0,0,0,0.65)' }}
         >
           {WELCOME.scriptWord}
         </span>
-        <span className="mt-3 block text-lg font-light tracking-wide text-ink/90 sm:text-2xl">
+        <span
+          className="mt-3 block text-base font-light tracking-wide text-ink sm:text-2xl [@media(max-height:560px)]:!text-base"
+          style={{ textShadow: '0 1px 10px rgba(0,0,0,0.7)' }}
+        >
           {WELCOME.restText}
         </span>
       </h1>
-      <p className="mt-4 max-w-xl text-sm text-muted">
+      <p className="mt-4 max-w-xl text-sm text-ink/80" style={{ textShadow: '0 1px 8px rgba(0,0,0,0.7)' }}>
         {SITE.showcaseTitle} · {SITE.lecturerFullName}
       </p>
 
-      <section aria-labelledby="observe-label" className="mt-10 w-full max-w-3xl">
-        <h2 id="observe-label" className="mb-3 text-xs font-medium uppercase tracking-[0.3em] text-ink/70">
+      <section aria-labelledby="observe-label" className="mt-8 w-full max-w-3xl sm:mt-10 [@media(max-height:560px)]:mt-5">
+        <h2
+          id="observe-label"
+          className="mb-3 text-xs font-medium uppercase tracking-[0.3em] text-ink/90"
+          style={{ textShadow: '0 1px 8px rgba(0,0,0,0.7)' }}
+        >
           {WELCOME.observeLabel}
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">

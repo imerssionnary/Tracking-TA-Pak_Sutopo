@@ -17,6 +17,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover', // isi seluruh layar HP; jarak aman diatur lewat env(safe-area-inset-*)
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
