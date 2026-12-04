@@ -9,7 +9,7 @@ pemilik** di Supabase SQL Editor.
 
 | Pengguna | Yang boleh dibaca | Yang boleh diubah |
 | --- | --- | --- |
-| **Guest** (anon) | Hanya fungsi `get_public_showcase()` (nama, NIM, judul, review, progres agregat mahasiswa **yang sudah disetujui**), `get_public_agenda()` (tenggat TA umum), dan tema | Tidak ada. Semua tabel tertutup |
+| **Guest** (anon) | Hanya fungsi `get_public_showcase()` (nama, NRP, judul, review, progres agregat mahasiswa **yang sudah disetujui**), `get_public_agenda()` (tenggat TA umum), dan tema | Tidak ada. Semua tabel tertutup |
 | **Akun belum disetujui / asing** | Hanya baris profilnya sendiri | Hanya kolom profil non-sensitif miliknya; **tidak ada** akses ke data bimbingan, chat, kalender, notifikasi |
 | **Mahasiswa** (aktif) | Tahapan, chat, notifikasi, dan agenda **miliknya**; agenda umum; nama staf (bukan email/NIP) | Link berkas & pengajuan "menunggu review" miliknya; booking (selalu `pending`); agenda pribadi |
 | **Dosen** | Semua mahasiswa, chat, kalender | Nilai, status tahapan, balasan chat, persetujuan booking. **Tidak** bisa mengubah role/link berkas |
@@ -81,6 +81,6 @@ Pemeriksaan manual tambahan (dari browser):
 
 - Keamanan bergantung pada RLS dan trigger di database; skrip verifikasi membuktikan perilaku pada **data saat ini**.
   Jalankan ulang setiap ada perubahan skema/policy.
-- Etalase publik sengaja menampilkan nama + NIM + judul mahasiswa **yang disetujui**. Pastikan mereka setuju.
+- Etalase publik sengaja menampilkan nama + NRP + judul mahasiswa **yang disetujui**. Pastikan mereka setuju.
 - Tanpa Confirm email dan CAPTCHA, pendaftaran masih bisa dibanjiri akun palsu (tertahan di "menunggu persetujuan",
   tetapi tetap memenuhi daftar). Aktifkan keduanya.

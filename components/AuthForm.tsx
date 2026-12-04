@@ -307,7 +307,7 @@ export default function AuthForm({
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-muted">NIM / NIP (opsional)</span>
+              <span className="mb-1 block text-muted">NRP / NIP (opsional)</span>
               <input className="input" value={nim} onChange={(e) => setNim(e.target.value)} maxLength={30} />
             </label>
           </>

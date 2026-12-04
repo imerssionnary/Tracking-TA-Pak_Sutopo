@@ -53,7 +53,7 @@ Prinsip rencana patch:
 - Jangan memakai `npm audit fix --force` tanpa persetujuan khusus.
 - Pastikan `.env.local` dan kunci rahasia tidak pernah masuk commit (cek `git ls-files | Select-String '\.env'`).
 - Tinjau juga: kebijakan RLS/GRANT Supabase tidak berubah, dan fungsi `get_public_showcase()` tetap hanya
-  mengembalikan kolom publik (nama, NIM, judul, review singkat, progres agregat).
+  mengembalikan kolom publik (nama, NRP, judul, review singkat, progres agregat).
 
 ### B. Kebersihan konten, anti-iklan & konten terlarang
 Cek bahwa situs **bebas iklan pengganggu** dan **tidak memuat konten terlarang**: pornografi, SARA,

@@ -164,4 +164,90 @@ body {
       focus:outline-none focus:ring-2;
     --tw-ring-color: var(--accent);
   }
+
+  /* Kartu interaktif: border menyala halus saat hover/fokus. Warna mengikuti --accent tema global. */
+  .spot {
+    position: relative;
+    isolation: isolate;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease, transform 0.25s ease;
+  }
+  .spot:focus-visible,
+  .spot[data-active='true'] {
+    border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+      0 10px 28px -14px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  /* Sorotan (spotlight) mengikuti kursor. Posisi diisi lewat variabel --mx/--my (hanya perangkat dengan mouse). */
+  .spot::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    background: radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 0%),
+      color-mix(in srgb, var(--accent) 16%, transparent),
+      transparent 65%
+    );
+  }
+  .spot[data-active='true']::before {
+    opacity: 0.7;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .spot:hover {
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+      box-shadow: 0 10px 28px -14px color-mix(in srgb, var(--accent) 55%, transparent);
+    }
+    .spot:hover::before {
+      opacity: 1;
+    }
+  }
+
+  /* Cahaya aurora di balik kartu fokus (warna dari --accent tema global) */
+  .aurora {
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, transparent), transparent);
+  }
+
+  /* Teks bergradasi (judul TA) dan angka berkontur (watermark nomor tahap) */
+  .gradient-text {
+    background: linear-gradient(100deg, var(--text) 30%, color-mix(in srgb, var(--accent) 72%, var(--text)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .stroke-num {
+    color: transparent;
+    -webkit-text-stroke: 1px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+
+  /* Tilt 3D halus mengikuti kursor: hanya perangkat dengan mouse dan tanpa preferensi reduced-motion */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .tilt {
+      transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+      transition: transform 0.18s ease-out, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .tilt-calm {
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+  }
+
+  /* Progres: cincin dan batang beranimasi halus saat angka berubah */
+  .ring-track {
+    stroke: var(--surface-2);
+  }
+  .ring-bar {
+    stroke: var(--accent);
+    transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bar-fill {
+    background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, white));
+    transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }

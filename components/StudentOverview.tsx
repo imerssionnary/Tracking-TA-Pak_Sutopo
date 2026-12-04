@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { initials } from '@/lib/format';
+import { spotMove } from '@/lib/spotlight';
 import type { MilestoneStatus, MilestoneView } from '@/types';
 import StatusBadge from './StatusBadge';
 
@@ -88,7 +89,8 @@ export default function StudentOverview() {
               key={student.id}
               type="button"
               onClick={() => selectStudent(student.id)}
-              className="card p-4 text-left transition hover:bg-surface2"
+              onPointerMove={spotMove}
+              className="card spot p-4 text-left hover:bg-surface2"
             >
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent">
@@ -96,7 +98,7 @@ export default function StudentOverview() {
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{student.name}</span>
-                  <span className="block text-xs text-muted">NIM {student.nim}</span>
+                  <span className="block text-xs text-muted">NRP {student.nim}</span>
                 </span>
               </div>
               <p className="mt-2 line-clamp-2 text-xs text-muted">{student.topic}</p>

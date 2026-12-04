@@ -45,7 +45,7 @@ function StudentModal({ student, onClose }: { student: PublicStudentRow; onClose
             </span>
             <div className="min-w-0">
               <h2 className="truncate text-lg font-semibold">{student.full_name}</h2>
-              <p className="text-sm text-muted">NIM {student.nim_or_nip || '-'}</p>
+              <p className="text-sm text-muted">NRP {student.nim_or_nip || '-'}</p>
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="btn btn-secondary h-9 w-9 shrink-0 !p-0">
@@ -212,7 +212,7 @@ export default function GuestHome({ onBack }: { onBack?: () => void }) {
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{s.full_name}</span>
-                    <span className="block text-xs text-muted">NIM {s.nim_or_nip || '-'}</span>
+                    <span className="block text-xs text-muted">NRP {s.nim_or_nip || '-'}</span>
                   </span>
                 </div>
 
