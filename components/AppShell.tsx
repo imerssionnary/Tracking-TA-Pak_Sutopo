@@ -79,11 +79,14 @@ export default function AppShell() {
       <Centered>
         <div className="card max-w-md space-y-3 p-5 text-center">
           <Clock className="mx-auto text-accent" />
-          <h2 className="font-semibold">Akun dinonaktifkan</h2>
+          <h2 className="font-semibold">Menunggu persetujuan Coordinator</h2>
           <p className="text-sm text-muted">
-            Akun {me?.email} dinonaktifkan oleh Coordinator. Halaman ini akan terbuka otomatis begitu akun Anda
-            diaktifkan kembali.
+            Akun {me?.email} sudah terdaftar, tetapi belum aktif sehingga belum bisa melihat data bimbingan. Halaman
+            ini akan terbuka otomatis begitu Coordinator menyetujui akun Anda.
           </p>
+          <button type="button" onClick={signOut} className="btn btn-secondary">
+            Keluar
+          </button>
         </div>
       </Centered>
     );

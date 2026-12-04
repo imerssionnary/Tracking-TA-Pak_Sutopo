@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Plus, Trash2, UserCheck } from 'lucide-react';
+import { Clock, Plus, Trash2, UserCheck } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { displayName } from '@/lib/mappers';
 import { initials } from '@/lib/format';
@@ -15,7 +15,18 @@ const ROLE_LABEL: Record<DbRole, string> = {
 const ROLES: DbRole[] = ['student', 'lecturer', 'coordinator'];
 
 export default function UserManager() {
-  const { allProfiles, whitelist, userId, updateProfile, deleteUser, addWhitelist, removeWhitelist } = useApp();
+  const {
+    allProfiles,
+    whitelist,
+    userId,
+    updateProfile,
+    deleteUser,
+    addWhitelist,
+    removeWhitelist,
+    openRegistration,
+    setRegistrationOpen,
+  } = useApp();
+  const [regBusy, setRegBusy] = useState(false);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState<DbRole>('lecturer');
@@ -56,17 +67,105 @@ export default function UserManager() {
     (a, b) =>
       ROLES.indexOf(b.role) - ROLES.indexOf(a.role) || (a.full_name ?? '').localeCompare(b.full_name ?? ''),
   );
-  const count = (r: DbRole) => allProfiles.filter((p) => p.role === r).length;
+  const count = (r: DbRole) => allProfiles.filter((p) => p.role === r && p.approved).length;
+  const pending = accounts.filter((p) => !p.approved);
+
+  const toggleRegistration = async () => {
+    if (
+      !openRegistration && // hendak membuka pendaftaran → minta konfirmasi
+      !window.confirm(
+        'Buka pendaftaran mandiri?\n\nSiapa pun yang mendaftar akan LANGSUNG aktif sebagai Mahasiswa dan muncul di etalase publik. Disarankan tetap tertutup dan menyetujui pendaftar satu per satu.',
+      )
+    )
+      return;
+    setRegBusy(true);
+    await setRegistrationOpen(!openRegistration);
+    setRegBusy(false);
+  };
 
   return (
     <div className="space-y-6">
+      <section className="card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 className="text-lg font-semibold">Pendaftaran Mandiri</h2>
+          <p className="text-sm text-muted">
+            {openRegistration
+              ? 'TERBUKA — pendaftar baru langsung aktif sebagai Mahasiswa dan tampil di etalase publik.'
+              : 'TERTUTUP (disarankan) — pendaftar baru menunggu persetujuan Anda. Email yang sudah ada di whitelist otomatis aktif.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={openRegistration}
+          disabled={regBusy}
+          onClick={toggleRegistration}
+          className={`btn ${openRegistration ? 'btn-danger' : 'btn-secondary'}`}
+        >
+          {openRegistration ? 'Tutup pendaftaran' : 'Buka pendaftaran'}
+        </button>
+      </section>
+
+      {pending.length > 0 && (
+        <section className="card space-y-3 border-yellow-400/40 p-4" aria-label="Menunggu persetujuan">
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <Clock size={18} className="text-yellow-300" /> Menunggu Persetujuan ({pending.length})
+          </h2>
+          <p className="text-sm text-muted">
+            Akun ini sudah mendaftar tetapi belum punya akses ke data apa pun. Setujui hanya yang Anda kenal; hapus yang
+            tidak dikenal.
+          </p>
+          <ul className="divide-y rounded-lg border">
+            {pending.map((p) => {
+              const label = displayName(p);
+              return (
+                <li key={p.id} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="truncate text-sm font-medium">{label}</p>
+                    <p className="truncate text-xs text-muted">{p.email}</p>
+                  </div>
+                  <select
+                    value={p.role}
+                    disabled={workingId === p.id}
+                    onChange={(e) => changeRole(p.id, e.target.value as DbRole)}
+                    className="input !w-auto"
+                    aria-label={`Role untuk ${label}`}
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_LABEL[r]}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => updateProfile(p.id, { approved: true })}
+                    className="btn btn-success"
+                  >
+                    <UserCheck size={15} /> Setujui
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(p.id, label)}
+                    disabled={workingId === p.id}
+                    aria-label={`Hapus akun ${label}`}
+                    className="btn btn-danger"
+                  >
+                    <Trash2 size={15} /> Tolak &amp; Hapus
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <section className="card space-y-3 p-4">
         <div>
           <h2 className="text-lg font-semibold">Akun Terdaftar ({accounts.length})</h2>
           <p className="text-sm text-muted">
-            Siapa pun yang mendaftar di halaman login otomatis menjadi Mahasiswa. Ubah role lewat dropdown —
-            misalnya akun Pak Sutopo menjadi Dosen Pembimbing. {count('student')} mahasiswa · {count('lecturer')} dosen ·{' '}
-            {count('coordinator')} coordinator.
+            Ubah role lewat dropdown — misalnya akun Pak Sutopo menjadi Dosen Pembimbing. {count('student')} mahasiswa ·{' '}
+            {count('lecturer')} dosen · {count('coordinator')} coordinator aktif.
           </p>
         </div>
 
@@ -85,7 +184,7 @@ export default function UserManager() {
                     {mine && <span className="ml-2 text-xs text-accent">(Anda)</span>}
                     {!p.approved && (
                       <span className="ml-2 rounded-full bg-yellow-400/15 px-2 py-0.5 text-xs text-yellow-300">
-                        Nonaktif
+                        Belum aktif
                       </span>
                     )}
                   </p>

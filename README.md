@@ -102,6 +102,13 @@ tab **Kalender** menampilkan pesan "belum aktif" dan fitur lain tetap berjalan n
 - **Hook notifikasi:** antrean `notification_outbox` + aturan anti-spam sudah disiapkan; pengiriman email/WhatsApp
   belum ada. Lihat [NOTIFICATION_HOOKS.md](NOTIFICATION_HOOKS.md).
 
+## Keamanan
+
+Audit akses akun & data TA ada di [SECURITY.md](SECURITY.md): model akses per peran, temuan + perbaikan, urutan
+penerapan, dan cara pembuktian. File SQL: [`supabase/patch-security.sql`](supabase/patch-security.sql) (jalankan di
+SQL Editor) dan [`supabase/verify-security.sql`](supabase/verify-security.sql) (uji otomatis, tidak mengubah data).
+Pendaftaran mandiri kini **menunggu persetujuan Coordinator** secara default (bisa dibuka lewat Kelola Pengguna).
+
 ## Layar sambutan: kalimat motivasi
 
 Di bawah kata "Welcome" tampil 7 kalimat motivasi yang berganti halus (fade + melayang vertikal, ±5 detik, urutan acak

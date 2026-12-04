@@ -123,6 +123,10 @@ interface AppContextValue {
   addWhitelist: (email: string, role: DbRole, fullName: string) => Promise<boolean>;
   removeWhitelist: (email: string) => Promise<boolean>;
 
+  /** true = pendaftar baru langsung aktif; false = menunggu persetujuan Coordinator (disarankan) */
+  openRegistration: boolean;
+  setRegistrationOpen: (open: boolean) => Promise<boolean>;
+
   theme: ThemeColors;
   themeName: string;
   setTheme: (theme: ThemeColors, name?: string) => void;
@@ -171,6 +175,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [theme, setThemeState] = useState<ThemeColors>(DEFAULT_THEME);
   const [themeName, setThemeName] = useState('Slate + Indigo');
+  const [openRegistration, setOpenRegistration] = useState(true);
   const themeRef = useRef(theme);
   const lastLocalTheme = useRef(0);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -210,6 +215,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let active = true;
 
     const applyRemote = (row: SettingsRow) => {
+      // sebelum SQL pengetatan dijalankan kolom ini belum ada: anggap pendaftaran terbuka (perilaku lama)
+      setOpenRegistration(row.open_registration ?? true);
       // abaikan "gema" dari perubahan yang baru saja kita simpan sendiri
       if (Date.now() - lastLocalTheme.current < 1500) return;
       const colors = settingsToTheme(row);
@@ -370,17 +377,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     channel.subscribe();
 
     (async () => {
-      const [pr, ms, mg, nt, wl] = await Promise.all([
+      const isStaffRole = role === 'coordinator' || role === 'lecturer';
+      const [pr, ms, mg, nt, wl, dir] = await Promise.all([
         sb.from('profiles').select('*'),
         sb.from('milestones').select('*'),
         sb.from('messages').select('*').order('created_at'),
         sb.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
         role === 'coordinator' ? sb.from('role_whitelist').select('*').order('created_at') : Promise.resolve({ data: [], error: null }),
+        // Mahasiswa tidak boleh membaca profil staf (email/NIP); mereka hanya mendapat id + nama + peran staf
+        isStaffRole ? Promise.resolve({ data: null, error: null }) : sb.rpc('get_staff_directory'),
       ]);
       if (!active) return;
       const err = pr.error ?? ms.error ?? mg.error ?? nt.error ?? wl.error;
       if (err) setActionError(`Gagal memuat data: ${err.message}`);
-      setProfiles((pr.data as ProfileRow[]) ?? []);
+      const ownRows = (pr.data as ProfileRow[]) ?? [];
+      // Kegagalan direktori diabaikan (mis. SQL pengetatan belum dijalankan: profil staf masih terbaca langsung)
+      const staffRows: ProfileRow[] = ((dir.data as { id: string; full_name: string; role: DbRole }[] | null) ?? [])
+        .filter((d) => !ownRows.some((p) => p.id === d.id))
+        .map((d) => ({
+          id: d.id,
+          full_name: d.full_name,
+          nim_or_nip: null,
+          email: null,
+          role: d.role,
+          thesis_title: null,
+          thesis_summary: null,
+          avatar_url: null,
+          approved: true,
+          created_at: '',
+        }));
+      setProfiles([...ownRows, ...staffRows]);
       setMilestoneRows((ms.data as MilestoneRow[]) ?? []);
       setMessageRows((mg.data as MessageRow[]) ?? []);
       setNotificationRows((nt.data as NotificationRow[]) ?? []);
@@ -724,6 +750,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (error) setActionError(`Tema gagal disimpan: ${error.message}`);
     }, 400);
   };
+  // Buka/tutup pendaftaran mandiri (hanya Coordinator; RLS + database juga memaksakan ini)
+  const setRegistrationOpen = async (open: boolean) => {
+    const sb = getBrowserClient();
+    if (!sb || role !== 'coordinator') return false;
+    const { error } = await sb.from('global_settings').update({ open_registration: open }).eq('id', 1);
+    if (error) return fail(error.message);
+    setOpenRegistration(open);
+    return true;
+  };
+
   const setThemeColor = (key: keyof ThemeColors, value: string) =>
     setTheme({ ...themeRef.current, [key]: value }, 'Custom');
 
@@ -776,6 +812,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     deleteUser,
     addWhitelist,
     removeWhitelist,
+    openRegistration,
+    setRegistrationOpen,
     theme,
     themeName,
     setTheme,

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useApp } from '@/context/AppContext';
 import { friendlyAuthError, safeNextPath } from '@/lib/auth-messages';
 import { getBrowserClient, getGoogleEnabled } from '@/lib/supabase/client';
 
@@ -72,6 +73,7 @@ export default function AuthForm({
   next?: string;
 }) {
   const router = useRouter();
+  const { openRegistration } = useApp();
   const target = safeNextPath(next);
   const canRegister = audience !== 'lecturer';
   const [mode, setMode] = useState<Mode>('login');
@@ -300,12 +302,13 @@ export default function AuthForm({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 autoComplete="name"
+                maxLength={100}
                 required
               />
             </label>
             <label className="block text-sm">
               <span className="mb-1 block text-muted">NIM / NIP (opsional)</span>
-              <input className="input" value={nim} onChange={(e) => setNim(e.target.value)} />
+              <input className="input" value={nim} onChange={(e) => setNim(e.target.value)} maxLength={30} />
             </label>
           </>
         )}
@@ -384,10 +387,15 @@ export default function AuthForm({
           Akun Dosen Pembimbing diatur oleh Coordinator. Login Google dengan email yang sudah didaftarkan akan
           langsung mendapat peran dosen; selain itu masuk sebagai Mahasiswa.
         </p>
-      ) : (
+      ) : openRegistration ? (
         <p className="mt-3 text-center text-xs text-muted">
           Akun baru langsung aktif sebagai Mahasiswa. Peran lain tidak diberikan otomatis — hanya Coordinator yang
           dapat mengubahnya.
+        </p>
+      ) : (
+        <p className="mt-3 text-center text-xs text-muted">
+          Akun baru perlu disetujui Coordinator sebelum dapat melihat data (email yang sudah didaftarkan Coordinator
+          langsung aktif). Peran dosen/coordinator tidak pernah diberikan otomatis.
         </p>
       )}
     </div>

@@ -107,5 +107,7 @@ export interface SettingsRow {
   border_color: string;
   text_color: string;
   accent_color: string;
+  /** pendaftaran mandiri langsung aktif? (kolom baru; undefined bila SQL pengetatan belum dijalankan) */
+  open_registration?: boolean;
   updated_at: string;
 }

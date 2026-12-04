@@ -258,6 +258,7 @@ export default function ChatPanel({ milestone, student }: { milestone: Milestone
                 }
               }}
               rows={2}
+              maxLength={4000}
               placeholder={`Tulis komentar revisi sebagai ${displayName(me)}…`}
               className="input resize-none"
             />
@@ -284,12 +285,14 @@ export default function ChatPanel({ milestone, student }: { milestone: Milestone
             type="url"
             value={link}
             onChange={(e) => setLink(e.target.value)}
+            maxLength={480}
             placeholder="Tempel link Google Drive berkas (opsional)"
             className="input"
           />
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
+            maxLength={4000}
             rows={2}
             placeholder="Tulis pesan atau balasan untuk Pak Topo…"
             className="input resize-none"
