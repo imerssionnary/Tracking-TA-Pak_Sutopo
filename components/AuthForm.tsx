@@ -1,12 +1,16 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
-import { getBrowserClient } from '@/lib/supabase/client';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { friendlyAuthError, safeNextPath } from '@/lib/auth-messages';
+import { getBrowserClient, getGoogleEnabled } from '@/lib/supabase/client';
 
 export type AuthAudience = 'student' | 'lecturer' | 'any';
 type Mode = 'login' | 'register';
+
+/** Menyimpan pintu masuk terakhir (hanya petunjuk tampilan di layar sambutan — TIDAK memengaruhi role) */
+export const LAST_AUDIENCE_KEY = 'ta-last-audience-v1';
 
 function GoogleIcon() {
   return (
@@ -19,32 +23,70 @@ function GoogleIcon() {
   );
 }
 
+function rememberAudience(audience: AuthAudience) {
+  if (audience === 'any') return;
+  try {
+    window.localStorage.setItem(LAST_AUDIENCE_KEY, audience);
+  } catch {
+    /* penyimpanan diblokir: abaikan */
+  }
+}
+
 /**
  * Form masuk / daftar. `audience` membatasi siapa yang cocok memakai form ini:
  *  - student  : Mahasiswa & Coordinator (boleh daftar mandiri)
  *  - lecturer : Dosen & Coordinator (tanpa daftar mandiri; akun dosen diatur Coordinator)
  *  - any      : tanpa pembatasan (halaman /login)
+ *
+ * Role TIDAK pernah ditentukan di sini: setelah masuk, role dibaca dari tabel profiles di database,
+ * dan pencocokan pintu hanya dipakai untuk memberi pesan yang jelas.
  */
 export default function AuthForm({
   audience = 'any',
   initialError = '',
+  next = '/',
 }: {
   audience?: AuthAudience;
   initialError?: string;
+  /** tujuan setelah masuk (path internal; divalidasi) */
+  next?: string;
 }) {
   const router = useRouter();
+  const target = safeNextPath(next);
   const canRegister = audience !== 'lecturer';
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [nim, setNim] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState(initialError);
   const [info, setInfo] = useState('');
 
+  // Status login Google (null = belum diketahui). Dicek sejak form tampil agar klik terasa instan & jelas.
+  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getGoogleEnabled().then((v) => active && setGoogleEnabled(v));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Pengguna menekan "Kembali" dari halaman Google → halaman dipulihkan dari cache dengan tombol masih "memproses"
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setGoogleBusy(false);
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
+
   const finish = () => {
-    router.replace('/');
+    rememberAudience(audience);
+    router.replace(target);
     router.refresh();
   };
 
@@ -69,22 +111,22 @@ export default function AuthForm({
       if (mode === 'login') {
         const { data, error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (err) {
-          setError(err.message === 'Invalid login credentials' ? 'Email atau password salah.' : err.message);
+          setError(friendlyAuthError(err.message, err.status));
           return;
         }
 
-        // Pastikan akun cocok dengan pintu yang dipilih di welcome screen
+        // Pastikan akun cocok dengan pintu yang dipilih (hanya untuk pesan yang jelas; role dibaca dari database)
         if (audience !== 'any' && data.user) {
           const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
           const role = (profile as { role?: string } | null)?.role;
           if (audience === 'lecturer' && role === 'student') {
             await supabase.auth.signOut();
-            setError('Akun ini terdaftar sebagai Mahasiswa. Kembali dan pilih opsi Student.');
+            setError('Akun ini terdaftar sebagai Mahasiswa. Tutup jendela ini lalu pilih opsi Student.');
             return;
           }
           if (audience === 'student' && role === 'lecturer') {
             await supabase.auth.signOut();
-            setError('Akun ini terdaftar sebagai Dosen. Kembali dan pilih opsi Lecturer.');
+            setError('Akun ini terdaftar sebagai Dosen. Tutup jendela ini lalu pilih opsi Lecturer.');
             return;
           }
         }
@@ -95,20 +137,22 @@ export default function AuthForm({
           password,
           options: {
             data: { full_name: fullName.trim(), nim_or_nip: nim.trim() },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}`,
           },
         });
         if (err) {
-          setError(err.message);
+          setError(friendlyAuthError(err.message, err.status));
           return;
         }
         if (data.session) {
           finish();
         } else {
-          setInfo('Pendaftaran berhasil. Cek email Anda untuk konfirmasi, lalu login.');
+          setInfo('Pendaftaran berhasil. Cek email Anda untuk konfirmasi, lalu masuk.');
           setMode('login');
         }
       }
+    } catch {
+      setError(friendlyAuthError('failed to fetch'));
     } finally {
       setBusy(false);
     }
@@ -116,14 +160,35 @@ export default function AuthForm({
 
   const google = async () => {
     const supabase = getBrowserClient();
-    if (!supabase) return;
+    if (!supabase || googleBusy) return;
     setError('');
-    const { error: err } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    });
-    if (err) setError(err.message);
+    setInfo('');
+    setGoogleBusy(true);
+    try {
+      if ((await getGoogleEnabled()) === false) {
+        setError(friendlyAuthError('provider is not enabled'));
+        setGoogleBusy(false);
+        return;
+      }
+      const { error: err } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}` },
+      });
+      if (err) {
+        setError(friendlyAuthError(err.message, err.status));
+        setGoogleBusy(false);
+        return;
+      }
+      rememberAudience(audience);
+      // sukses: browser dialihkan ke Google — tombol tetap "memproses" sampai halaman berganti
+    } catch {
+      setError(friendlyAuthError('failed to fetch'));
+      setGoogleBusy(false);
+    }
   };
+
+  const disabled = busy || googleBusy;
+  const googleOff = googleEnabled === false;
 
   return (
     <div>
@@ -131,10 +196,19 @@ export default function AuthForm({
       <button
         type="button"
         onClick={google}
+        disabled={disabled || googleOff}
+        aria-busy={googleBusy}
+        aria-describedby={googleOff ? 'google-off-hint' : undefined}
         className="btn mb-1 w-full border border-white/20 !bg-white py-2.5 !text-slate-800 hover:!brightness-95"
       >
-        <GoogleIcon /> Masuk dengan Google
+        {googleBusy ? <Loader2 size={18} className="animate-spin" /> : <GoogleIcon />}
+        {googleBusy ? 'Mengalihkan ke Google…' : 'Masuk dengan Google'}
       </button>
+      {googleOff && (
+        <p id="google-off-hint" className="mb-1 text-center text-xs text-yellow-200">
+          Login Google belum diaktifkan di server. Gunakan email dan password di bawah.
+        </p>
+      )}
       <div className="my-4 flex items-center gap-3 text-xs text-muted">
         <span className="h-px flex-1 bg-[var(--border)]" /> atau dengan email <span className="h-px flex-1 bg-[var(--border)]" />
       </div>
@@ -189,20 +263,32 @@ export default function AuthForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
+            inputMode="email"
             required
           />
         </label>
         <label className="block text-sm">
           <span className="mb-1 block text-muted">Password</span>
-          <input
-            type="password"
-            className="input"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            minLength={6}
-            required
-          />
+          <span className="relative block">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              className="input !pr-11"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              minLength={6}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+              aria-pressed={showPassword}
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:text-ink"
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </span>
         </label>
 
         {error && (
@@ -211,14 +297,14 @@ export default function AuthForm({
           </p>
         )}
         {info && (
-          <p className="rounded-lg border border-green-400/30 bg-green-500/10 px-3 py-2 text-sm text-green-300">
+          <p role="status" className="rounded-lg border border-green-400/30 bg-green-500/10 px-3 py-2 text-sm text-green-300">
             {info}
           </p>
         )}
 
-        <button type="submit" disabled={busy} className="btn btn-primary w-full">
+        <button type="submit" disabled={disabled} className="btn btn-primary w-full">
           {busy && <Loader2 size={16} className="animate-spin" />}
-          {mode === 'login' ? 'Masuk' : 'Daftar'}
+          {busy ? (mode === 'login' ? 'Memeriksa akun…' : 'Membuat akun…') : mode === 'login' ? 'Masuk' : 'Daftar'}
         </button>
       </form>
 

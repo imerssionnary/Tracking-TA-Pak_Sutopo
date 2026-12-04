@@ -70,6 +70,9 @@ interface AppContextValue {
   userId: string;
   role: Role;
   signOut: () => Promise<void>;
+  /** pesan bila sesi berakhir sendiri (bukan karena menekan Keluar); null bila tidak ada */
+  sessionNotice: string | null;
+  clearSessionNotice: () => void;
 
   students: Student[];
   templates: MilestoneTemplate[];
@@ -150,6 +153,9 @@ function applyChange<T extends { id: string }>(setter: Dispatch<SetStateAction<T
 export function AppProvider({ children }: { children: ReactNode }) {
   const [authChecked, setAuthChecked] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const hadSession = useRef(false); // pernah ada sesi → membedakan "sesi berakhir" dari kunjungan pertama
+  const manualSignOut = useRef(false); // true saat pengguna sendiri menekan Keluar
   const [me, setMe] = useState<ProfileRow | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
 
@@ -212,13 +218,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(THEME_KEY, JSON.stringify({ colors, name: row.theme_name }));
     };
 
-    sb.auth.getUser().then(({ data }) => {
+    // Sesi dibaca LOKAL (cookie/penyimpanan browser) → tampilan dashboard tidak menunggu jaringan.
+    // Ini hanya untuk menentukan "sudah masuk atau belum" di UI; hak akses data tetap diputuskan database
+    // (RLS memvalidasi JWT di server) dan role selalu dibaca dari tabel profiles, bukan dari sesi.
+    sb.auth.getSession().then(({ data }) => {
       if (!active) return;
-      setUserId(data.user?.id ?? null);
+      hadSession.current = Boolean(data.session);
+      setUserId(data.session?.user.id ?? null);
       setAuthChecked(true);
+      // Verifikasi ke server di latar belakang: sesi yang sudah dicabut/rusak dibersihkan otomatis.
+      if (data.session) {
+        void sb.auth.getUser().then(({ error }) => {
+          const status = (error as { status?: number; name?: string } | null)?.status;
+          const name = (error as { name?: string } | null)?.name;
+          if (error && (status === 401 || status === 403 || name === 'AuthSessionMissingError')) void sb.auth.signOut();
+        });
+      }
     });
-    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
       setUserId(session?.user.id ?? null);
+      if (event === 'SIGNED_IN') setSessionNotice(null);
+      if (event === 'SIGNED_OUT' && hadSession.current && !manualSignOut.current) {
+        setSessionNotice('Sesi Anda telah berakhir. Silakan masuk kembali.'); // bukan keluar atas kemauan sendiri
+      }
+      hadSession.current = Boolean(session);
     });
 
     sb.from('global_settings')
@@ -248,6 +271,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!sb || !userId) {
       setMe(null);
       setProfileLoaded(false);
+      setSectionState('bimbingan'); // sesi berakhir/keluar → login berikutnya mulai dari tampilan awal
       return;
     }
     let active = true;
@@ -441,9 +465,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (e) => e.category === 'jadwal_bimbingan' && e.status === 'pending' && e.student_id !== userId,
   ).length;
 
+  // Keluar tanpa reload halaman: status berubah lewat onAuthStateChange sehingga layar sambutan muncul
+  // seketika dan audio latar tidak terputus.
   const signOut = async () => {
-    await getBrowserClient()?.auth.signOut();
-    window.location.href = '/login';
+    manualSignOut.current = true;
+    try {
+      await getBrowserClient()?.auth.signOut();
+    } finally {
+      manualSignOut.current = false;
+    }
+    try {
+      window.sessionStorage.removeItem('ta-gate-stage-v1'); // kembali ke layar sambutan, bukan etalase tamu
+    } catch {
+      /* penyimpanan diblokir: abaikan */
+    }
+    setSectionState('bimbingan');
+    setFocus({ studentId: null, milestoneId: null });
+    setCoordTabState('monitor');
   };
 
   // --- Helper aksi ---
@@ -695,6 +733,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     userId: userId ?? '',
     role,
     signOut,
+    sessionNotice,
+    clearSessionNotice: () => setSessionNotice(null),
     students,
     templates,
     milestonesFor,

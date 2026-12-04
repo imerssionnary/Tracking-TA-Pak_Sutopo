@@ -102,6 +102,20 @@ tab **Kalender** menampilkan pesan "belum aktif" dan fitur lain tetap berjalan n
 - **Hook notifikasi:** antrean `notification_outbox` + aturan anti-spam sudah disiapkan; pengiriman email/WhatsApp
   belum ada. Lihat [NOTIFICATION_HOOKS.md](NOTIFICATION_HOOKS.md).
 
+## Alur masuk (sign in) yang cepat & aman
+
+- **Sesi persisten:** sesi disimpan di cookie oleh Supabase dan dipulihkan **secara lokal** saat aplikasi dibuka
+  (browser, PWA, berpindah halaman) — tanpa menunggu jaringan. Pengguna yang sudah masuk langsung masuk ke dashboard;
+  membuka `/login` mengarahkannya ke `/`. Sesi yang dicabut/kedaluwarsa dibersihkan otomatis dan layar sambutan
+  menampilkan "Sesi Anda telah berakhir".
+- **Role selalu dari database:** setelah masuk, dashboard memakai kolom `role` di tabel `profiles` (dilindungi RLS).
+  Klien dan middleware tidak pernah menentukan atau menaikkan role; "Terakhir dipakai" di layar sambutan hanya penanda tampilan.
+- **Keluar tanpa reload:** tombol Keluar mengembalikan ke layar sambutan seketika (audio latar tidak terputus).
+- **Google SSO:** tombol satu klik dengan status "Mengalihkan ke Google…". Bila provider Google belum diaktifkan di
+  Supabase, tombol dinonaktifkan dengan petunjuk jelas (tidak lagi membuka halaman error). Pembatalan/kegagalan
+  dari Google kembali ke `/login` dengan pesan ramah. Tujuan setelah login (`?next=`) hanya menerima path internal.
+- **Middleware** hanya berjalan di `/login` (halaman lain dimuat lebih cepat); keamanan data tetap dijaga RLS.
+
 ## Suara alam & musik latar (ambient)
 
 Tombol speaker + pengaturan ada di bar bawah (halaman publik & login) dan di navbar setelah login.

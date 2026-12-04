@@ -44,8 +44,9 @@ export default function AppShell() {
   // Menunggu pengecekan sesi: jangan tampilkan apa pun selain indikator (hindari kilatan navbar)
   if (status === 'loading') {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
+      <div role="status" aria-live="polite" className="flex min-h-dvh flex-col items-center justify-center gap-3">
         <Loader2 className="animate-spin text-accent" />
+        <p className="text-sm text-muted">Menyiapkan dashboard…</p>
       </div>
     );
   }

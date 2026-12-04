@@ -5,9 +5,8 @@ export async function middleware(request: NextRequest) {
   return updateSession(request);
 }
 
+// Hanya /login. Halaman lain tidak menunggu pengecekan sesi di server (lebih cepat);
+// sesi dipulihkan oleh klien dan data dilindungi RLS.
 export const config = {
-  // File statis PWA (manifest, service worker, halaman offline, ikon) tidak perlu melewati pengecekan sesi
-  matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
-  ],
+  matcher: ['/login'],
 };

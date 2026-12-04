@@ -1,18 +1,28 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { BookOpenCheck } from 'lucide-react';
 import AuthForm from '@/components/AuthForm';
 import RotatingBackground from '@/components/RotatingBackground';
 import SetupNotice from '@/components/SetupNotice';
 import { SITE } from '@/config/site';
+import { useApp } from '@/context/AppContext';
+import { callbackErrorMessage, safeNextPath } from '@/lib/auth-messages';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 function LoginCard() {
   const params = useSearchParams();
-  const initialError = params.get('error') ? 'Login gagal atau tautan sudah kedaluwarsa. Coba lagi.' : '';
+  const router = useRouter();
+  const { status } = useApp();
+  const initialError = callbackErrorMessage(params.get('error'));
+  const next = safeNextPath(params.get('next'));
+
+  // Sudah punya sesi (mis. membuka /login dari riwayat/PWA): langsung ke dashboard, tanpa form berulang
+  useEffect(() => {
+    if (status === 'ready' || status === 'pending' || status === 'noprofile') router.replace(next);
+  }, [status, next, router]);
 
   return (
     <div className="glass-strong animate-slide-up w-full max-w-md rounded-2xl p-6 shadow-2xl">
@@ -26,7 +36,7 @@ function LoginCard() {
         </div>
       </div>
 
-      <AuthForm audience="any" initialError={initialError} />
+      <AuthForm audience="any" initialError={initialError} next={next} />
 
       <p className="mt-4 text-center text-sm">
         <Link href="/" className="text-accent hover:underline">

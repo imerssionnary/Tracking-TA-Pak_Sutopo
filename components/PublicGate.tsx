@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Eye, GraduationCap, Presentation, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { OBSERVE_OPTIONS, SITE, WELCOME, type GateRole } from '@/config/site';
-import AuthForm from './AuthForm';
+import { useApp } from '@/context/AppContext';
+import AuthForm, { LAST_AUDIENCE_KEY } from './AuthForm';
 import GuestHome from './GuestHome';
 import IndustryStrip from './IndustryStrip';
 import InstallButton from './InstallButton';
@@ -52,7 +53,7 @@ function AuthModal({ role, onClose }: { role: 'student' | 'lecturer'; onClose: (
   );
 }
 
-function Welcome({ onPick }: { onPick: (role: GateRole) => void }) {
+function Welcome({ onPick, last }: { onPick: (role: GateRole) => void; last: GateRole | null }) {
   return (
     <main className="safe-x welcome-pad relative z-10 flex min-h-dvh flex-col items-center justify-center text-center">
       <h1>
@@ -96,7 +97,14 @@ function Welcome({ onPick }: { onPick: (role: GateRole) => void }) {
                   <Icon size={22} />
                 </span>
                 <span>
-                  <span className="block text-lg font-semibold">{opt.label}</span>
+                  <span className="block text-lg font-semibold">
+                    {opt.label}
+                    {last === opt.id && (
+                      <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 align-middle text-[10px] font-medium uppercase tracking-wide text-accent">
+                        Terakhir dipakai
+                      </span>
+                    )}
+                  </span>
                   <span className="mt-0.5 block text-sm text-muted">{opt.description}</span>
                 </span>
               </button>
@@ -117,11 +125,20 @@ export default function PublicGate() {
   const [ready, setReady] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [authRole, setAuthRole] = useState<'student' | 'lecturer' | null>(null);
+  const [lastRole, setLastRole] = useState<GateRole | null>(null);
+  const { sessionNotice, clearSessionNotice } = useApp();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     // Guest yang sudah memilih etalase tetap di etalase saat me-refresh (selama tab ini terbuka)
     if (sessionStorage.getItem(STAGE_KEY) === 'guest') setStage('guest');
+    // Pintu masuk yang terakhir dipakai (hanya penanda tampilan; role tetap dari database)
+    try {
+      const last = localStorage.getItem(LAST_AUDIENCE_KEY);
+      if (last === 'student' || last === 'lecturer') setLastRole(last);
+    } catch {
+      /* penyimpanan diblokir: abaikan */
+    }
     setReady(true);
     return () => {
       if (timer.current) clearTimeout(timer.current);
@@ -146,9 +163,21 @@ export default function PublicGate() {
   return (
     <>
       <RotatingBackground />
+      {sessionNotice && (
+        <div
+          role="status"
+          className="glass-strong animate-slide-up fixed inset-x-3 top-3 z-50 mx-auto flex max-w-md items-start gap-3 rounded-xl px-4 py-3 text-sm shadow-2xl"
+          style={{ top: 'max(0.75rem, env(safe-area-inset-top))' }}
+        >
+          <span className="flex-1">{sessionNotice}</span>
+          <button type="button" onClick={clearSessionNotice} aria-label="Tutup pemberitahuan" className="shrink-0 text-muted hover:text-ink">
+            <X size={16} />
+          </button>
+        </div>
+      )}
       {ready && (
         <div key={stage} className={leaving ? 'animate-fade-out' : 'animate-fade-in'}>
-          {stage === 'welcome' ? <Welcome onPick={pick} /> : <GuestHome onBack={() => go('welcome')} />}
+          {stage === 'welcome' ? <Welcome onPick={pick} last={lastRole} /> : <GuestHome onBack={() => go('welcome')} />}
         </div>
       )}
       {authRole && <AuthModal role={authRole} onClose={() => setAuthRole(null)} />}

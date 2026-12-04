@@ -1,14 +1,23 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-/** Menyegarkan sesi Supabase di setiap request (tanpa memaksa login — / terbuka untuk Guest) */
+/**
+ * Hanya dipakai untuk /login: pengguna yang SUDAH punya sesi tidak perlu melihat halaman login lagi,
+ * jadi langsung diarahkan ke dashboard ("/"). Dashboard menampilkan tampilan sesuai role yang dibaca dari
+ * database (tabel profiles) — middleware tidak pernah menentukan atau mengubah role.
+ *
+ * Halaman lain sengaja TIDAK melewati middleware (halaman dimuat lebih cepat): sesi dipulihkan & disegarkan
+ * oleh Supabase client di browser, dan keamanan data tetap dijaga RLS di database.
+ *
+ * getClaims() memverifikasi tanda tangan JWT (lokal bila kunci asimetris, atau lewat server bila tidak) dan
+ * menyegarkan token yang hampir kedaluwarsa. Tidak mempercayai isi cookie begitu saja.
+ */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  // Belum dikonfigurasi: biarkan lewat agar halaman panduan setup tampil
-  if (!url || !anonKey) return response;
+  if (!url || !anonKey) return response; // belum dikonfigurasi: halaman panduan setup akan tampil
 
   const supabase = createServerClient(url, anonKey, {
     cookies: {
@@ -23,24 +32,22 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let signedIn = false;
+  try {
+    const { data } = await supabase.auth.getClaims();
+    signedIn = Boolean(data?.claims?.sub);
+  } catch {
+    signedIn = false; // gangguan jaringan/Auth: biarkan halaman login tampil
+  }
 
-  const path = request.nextUrl.pathname;
-
-  const redirectTo = (pathname: string) => {
+  if (signedIn) {
     const target = request.nextUrl.clone();
-    target.pathname = pathname;
+    target.pathname = '/';
     target.search = '';
     const redirect = NextResponse.redirect(target);
-    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c)); // pertahankan cookie yang baru disegarkan
     return redirect;
-  };
-
-  // Halaman utama (/) terbuka untuk Guest; data sensitif dilindungi RLS di database.
-  // Pengguna yang sudah login tidak perlu melihat halaman login lagi.
-  if (user && path.startsWith('/login')) return redirectTo('/');
+  }
 
   return response;
 }
