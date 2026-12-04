@@ -8,6 +8,9 @@ const config: Config = {
     './app/**/*.{ts,tsx}',
     './components/**/*.{ts,tsx}',
     './context/**/*.{ts,tsx}',
+    // kelas Tailwind juga dipakai di file konfigurasi & helper (warna kategori kalender, jenis notifikasi, dll.)
+    './lib/**/*.{ts,tsx}',
+    './config/**/*.{ts,tsx}',
   ],
   theme: {
     extend: {

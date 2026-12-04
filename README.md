@@ -83,6 +83,30 @@ where lower(email) = lower('EMAIL_ANDA@gmail.com');
 | `context/AppContext.tsx` | Seluruh data + subscription Realtime |
 | `lib/mappers.ts`, `types/` | Pemetaan baris DB ↔ tipe UI |
 
+## Tahap 3: Kalender, Google SSO, PWA, hook notifikasi
+
+**Wajib untuk database yang sudah terpasang:** jalankan [`supabase/patch-tahap3.sql`](supabase/patch-tahap3.sql)
+di SQL Editor (isi yang sama sudah ada di `schema.sql` bagian 7d untuk instalasi baru). Sebelum SQL itu dijalankan,
+tab **Kalender** menampilkan pesan "belum aktif" dan fitur lain tetap berjalan normal.
+
+- **Kalender** (tab *Kalender* setelah login): merah = Deadline TA, biru = Jadwal Bimbingan, kuning = Tugas Kuliah.
+  Mahasiswa mengajukan slot bimbingan (status *Menunggu*); dosen pembimbing menyetujui/menolak. Setiap agenda yang
+  disetujui punya tombol **Tambah ke Google Calendar** (URL template standar, tanpa API).
+- **Login Google (SSO):** tombol "Masuk dengan Google" ada di halaman login dan modal Student/Lecturer.
+  Aktifkan di Supabase → Authentication → Providers → Google (lihat bagian 5 di atas). Peran tidak pernah diberikan
+  otomatis oleh Google: pendaftar baru = Mahasiswa; peran Dosen/Coordinator dari whitelist hanya berlaku untuk
+  login Google (email terverifikasi), selain itu Coordinator menaikkannya manual lewat *Kelola Pengguna*.
+- **PWA:** manifest + ikon + service worker (hanya halaman offline, tanpa cache data). Chrome/Edge/Android menampilkan
+  tombol **Pasang aplikasi**; di iPhone: Safari → Bagikan → *Tambah ke Layar Utama*. Service worker hanya aktif di
+  build produksi (`npm run build && npm start` atau di Vercel).
+- **Hook notifikasi:** antrean `notification_outbox` + aturan anti-spam sudah disiapkan; pengiriman email/WhatsApp
+  belum ada. Lihat [NOTIFICATION_HOOKS.md](NOTIFICATION_HOOKS.md).
+
+## Pemeliharaan
+
+Pemeliharaan bulanan **hanya dijalankan bila pemilik memintanya** (maksimal 1× per bulan) dan setiap patch
+menunggu persetujuan eksplisit. Alur, cakupan, dan format laporan: [MAINTENANCE.md](MAINTENANCE.md).
+
 ## Aturan akses (RLS) ringkas
 - **Mahasiswa**: hanya tahapan & chat miliknya; hanya boleh mengumpulkan (status → Menunggu Review) dan mengubah link berkas.
 - **Dosen Pembimbing**: membaca semua, membalas chat, memberi nilai, mengubah status.

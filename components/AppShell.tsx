@@ -1,8 +1,9 @@
 'use client';
 
-import { Clock, ListChecks, Loader2, TriangleAlert, User, UserCog, Users, X } from 'lucide-react';
+import { CalendarDays, Clock, GraduationCap, ListChecks, Loader2, TriangleAlert, User, UserCog, Users, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp, type CoordTab } from '@/context/AppContext';
+import CalendarView from './calendar/CalendarView';
 import MilestoneManager from './MilestoneManager';
 import MonitorView from './MonitorView';
 import Navbar from './Navbar';
@@ -23,7 +24,20 @@ function Centered({ children }: { children: React.ReactNode }) {
 }
 
 export default function AppShell() {
-  const { status, role, userId, me, coordTab, setCoordTab, actionError, clearActionError, signOut } = useApp();
+  const {
+    status,
+    role,
+    userId,
+    me,
+    coordTab,
+    setCoordTab,
+    actionError,
+    clearActionError,
+    signOut,
+    section,
+    setSection,
+    pendingBookingCount,
+  } = useApp();
 
   // Pengunjung tanpa login: welcome screen → etalase publik / login per peran
   if (status === 'signedout') return <PublicGate />;
@@ -72,6 +86,8 @@ export default function AppShell() {
         </div>
       </Centered>
     );
+  } else if (section === 'kalender') {
+    body = <CalendarView />;
   } else if (role === 'student') {
     body = <StudentProgress studentId={userId} />;
   } else if (role === 'lecturer') {
@@ -120,7 +136,38 @@ export default function AppShell() {
           </div>
         </div>
       )}
-      <main className="safe-x mx-auto max-w-7xl py-4">{body}</main>
+      <main className="safe-x mx-auto max-w-7xl py-4">
+        {status === 'ready' && (
+          <div role="tablist" aria-label="Bagian aplikasi" className="mb-4 flex w-fit gap-1 rounded-lg border bg-surface p-1">
+            {(
+              [
+                { id: 'bimbingan', label: 'Bimbingan', Icon: GraduationCap },
+                { id: 'kalender', label: 'Kalender', Icon: CalendarDays },
+              ] as const
+            ).map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={section === id}
+                onClick={() => setSection(id)}
+                className={`relative flex items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition ${
+                  section === id ? 'bg-accent text-app' : 'text-muted hover:text-ink'
+                }`}
+              >
+                <Icon size={15} />
+                {label}
+                {id === 'kalender' && role !== 'student' && pendingBookingCount > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">
+                    {pendingBookingCount}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+        {body}
+      </main>
     </div>
   );
 }

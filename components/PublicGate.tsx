@@ -7,6 +7,7 @@ import { OBSERVE_OPTIONS, SITE, WELCOME, type GateRole } from '@/config/site';
 import AuthForm from './AuthForm';
 import GuestHome from './GuestHome';
 import IndustryStrip from './IndustryStrip';
+import InstallButton from './InstallButton';
 import RotatingBackground from './RotatingBackground';
 
 type Stage = 'welcome' | 'guest';
@@ -105,6 +106,7 @@ function Welcome({ onPick }: { onPick: (role: GateRole) => void }) {
       </section>
 
       <IndustryStrip className="mt-8 [@media(max-height:560px)]:mt-5" />
+      <InstallButton className="mt-4 !px-4 !py-2 text-xs" />
     </main>
   );
 }

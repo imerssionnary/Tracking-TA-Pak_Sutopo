@@ -47,6 +47,9 @@ export interface AppNotification {
   id: string;
   studentId: string;
   milestoneId: string;
+  /** terisi bila notifikasi berasal dari kalender/booking */
+  eventId: string | null;
+  kind: string;
   title: string;
   text: string;
   createdAt: string;

@@ -64,8 +64,39 @@ export interface NotificationRow {
   title: string;
   message: string;
   milestone_id: string | null;
+  /** jenis notifikasi (lihat config/notifications.ts); baris lama tanpa kolom ini dianggap 'info' */
+  kind?: string;
+  /** tautan ke agenda kalender (bila notifikasi berasal dari kalender) */
+  event_id?: string | null;
   is_read: boolean;
   created_at: string;
+}
+
+export type DbCalendarCategory = 'deadline_ta' | 'jadwal_bimbingan' | 'tugas_kuliah';
+export type DbCalendarStatus = 'pending' | 'approved' | 'rejected';
+
+export interface CalendarEventRow {
+  id: string;
+  title: string;
+  description: string | null;
+  category: DbCalendarCategory;
+  start_at: string;
+  end_at: string | null;
+  /** null = agenda umum untuk semua pengguna aktif */
+  student_id: string | null;
+  created_by: string | null;
+  status: DbCalendarStatus;
+  response_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Hasil fungsi get_public_agenda() — satu-satunya data kalender yang boleh dilihat Guest */
+export interface PublicAgendaRow {
+  title: string;
+  category: DbCalendarCategory;
+  start_at: string;
+  end_at: string | null;
 }
 
 export interface SettingsRow {

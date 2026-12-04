@@ -7,7 +7,8 @@ import { SITE } from '@/config/site';
 import { getBrowserClient } from '@/lib/supabase/client';
 import IndustryStrip from './IndustryStrip';
 import { initials } from '@/lib/format';
-import type { PublicStudentRow } from '@/types/database';
+import { CATEGORY_META, dateKey, longDateLabel, timeLabel } from '@/lib/calendar';
+import type { PublicAgendaRow, PublicStudentRow } from '@/types/database';
 
 function progressOf(s: PublicStudentRow) {
   const percent = s.total_milestones ? Math.round((s.approved_milestones / s.total_milestones) * 100) : 0;
@@ -90,6 +91,20 @@ export default function GuestHome({ onBack }: { onBack?: () => void }) {
   const [students, setStudents] = useState<PublicStudentRow[] | null>(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<PublicStudentRow | null>(null);
+  const [agenda, setAgenda] = useState<PublicAgendaRow[]>([]);
+
+  // Tenggat TA umum (tanpa data pribadi) — gagal dengan tenang bila SQL Tahap 3 belum dijalankan
+  useEffect(() => {
+    const sb = getBrowserClient();
+    if (!sb) return;
+    let active = true;
+    sb.rpc('get_public_agenda').then(({ data, error: err }) => {
+      if (active && !err) setAgenda((data as PublicAgendaRow[]) ?? []);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const sb = getBrowserClient();
@@ -143,6 +158,25 @@ export default function GuestHome({ onBack }: { onBack?: () => void }) {
           Ringkasan topik dan progres umum Tugas Akhir mahasiswa bimbingan. Klik kartu untuk melihat ringkasan; detail
           bimbingan hanya tersedia setelah login.
         </p>
+
+        {agenda.length > 0 && (
+          <section aria-label="Tenggat Tugas Akhir" className="glass mb-5 max-w-3xl rounded-xl p-3 sm:p-4">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <span className={`h-2.5 w-2.5 rounded-full ${CATEGORY_META.deadline_ta.dot}`} />
+              Tenggat Tugas Akhir mendatang
+            </h2>
+            <ul className="space-y-1 text-sm">
+              {agenda.map((a) => (
+                <li key={`${a.title}-${a.start_at}`} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="min-w-0 break-words">{a.title}</span>
+                  <span className="shrink-0 text-xs text-ink/80">
+                    {longDateLabel(dateKey(a.start_at))} · {timeLabel(a.start_at)} WIB
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {students === null && (
           <div className="flex justify-center py-16">

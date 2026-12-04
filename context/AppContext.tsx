@@ -15,6 +15,8 @@ import { DEFAULT_THEME, THEME_FIELDS } from '@/data/themes';
 import { getBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { settingsToTheme, toMessage, toMilestoneView, toNotification, toStudent } from '@/lib/mappers';
 import type {
+  CalendarEventRow,
+  DbCalendarCategory,
   DbRole,
   MessageRow,
   MilestoneRow,
@@ -36,6 +38,18 @@ import type {
 const THEME_KEY = 'bimbingan-ta-theme-cache-v2';
 
 export type CoordTab = 'monitor' | 'mine' | 'milestones' | 'users';
+/** Bagian utama aplikasi setelah login */
+export type Section = 'bimbingan' | 'kalender';
+
+export interface NewEventInput {
+  title: string;
+  description: string;
+  category: DbCalendarCategory;
+  startAt: string;
+  endAt: string | null;
+  /** null = agenda umum (hanya dosen/coordinator); mahasiswa selalu untuk dirinya sendiri */
+  studentId: string | null;
+}
 export type AppStatus = 'unconfigured' | 'loading' | 'signedout' | 'noprofile' | 'pending' | 'ready';
 
 interface Focus {
@@ -74,6 +88,19 @@ interface AppContextValue {
   unreadCount: number;
   markNotificationRead: (id: string) => void;
   markAllRead: () => void;
+
+  section: Section;
+  setSection: (s: Section) => void;
+  events: CalendarEventRow[];
+  /** false bila tabel calendar_events belum ada di database (SQL Tahap 3 belum dijalankan) */
+  calendarReady: boolean;
+  pendingBookingCount: number;
+  focusEventId: string | null;
+  clearFocusEvent: () => void;
+  openCalendarEvent: (eventId: string) => void;
+  createEvent: (input: NewEventInput) => Promise<boolean>;
+  respondBooking: (eventId: string, status: 'approved' | 'rejected', note: string) => Promise<boolean>;
+  removeEvent: (eventId: string) => Promise<boolean>;
 
   submitStudentMessage: (milestoneId: string, text: string, link: string, submit: boolean) => Promise<boolean>;
   sendLecturerMessage: (milestoneId: string, text: string) => Promise<boolean>;
@@ -131,6 +158,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [messageRows, setMessageRows] = useState<MessageRow[]>([]);
   const [notificationRows, setNotificationRows] = useState<NotificationRow[]>([]);
   const [whitelist, setWhitelist] = useState<WhitelistRow[]>([]);
+  const [eventRows, setEventRows] = useState<CalendarEventRow[]>([]);
+  const [calendarReady, setCalendarReady] = useState(true);
+  const [section, setSectionState] = useState<Section>('bimbingan');
+  const [focusEventId, setFocusEventId] = useState<string | null>(null);
 
   const [theme, setThemeState] = useState<ThemeColors>(DEFAULT_THEME);
   const [themeName, setThemeName] = useState('Slate + Indigo');
@@ -255,9 +286,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setMessageRows([]);
       setNotificationRows([]);
       setWhitelist([]);
+      setEventRows([]);
       return;
     }
     let active = true;
+
+    // Kalender memakai channel TERPISAH: bila tabel belum ada (SQL Tahap 3 belum dijalankan),
+    // realtime bimbingan/chat/notifikasi tetap berjalan normal.
+    const calChannel = sb
+      .channel(`cal-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events' }, (p: Payload) =>
+        applyChange(setEventRows, p),
+      )
+      .subscribe();
+    sb.from('calendar_events')
+      .select('*')
+      .order('start_at')
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setCalendarReady(false);
+          setEventRows([]);
+        } else {
+          setCalendarReady(true);
+          setEventRows((data as CalendarEventRow[]) ?? []);
+        }
+      });
 
     let channel = sb
       .channel(`data-${userId}`)
@@ -312,6 +366,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       sb.removeChannel(channel);
+      sb.removeChannel(calChannel);
     };
   }, [userId, approved, role]);
 
@@ -370,9 +425,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const closeThread = () => setFocus((f) => ({ ...f, milestoneId: null }));
   const openThread = (studentId: string, milestoneId: string) => {
     if (!studentId || !milestoneId) return;
+    setSectionState('bimbingan');
     if (role === 'coordinator') setCoordTabState(studentId === userId ? 'mine' : 'monitor');
     setFocus({ studentId, milestoneId });
   };
+
+  const setSection = (s: Section) => setSectionState(s);
+  const openCalendarEvent = (eventId: string) => {
+    setSectionState('kalender');
+    setFocusEventId(eventId);
+  };
+  const clearFocusEvent = () => setFocusEventId(null);
+
+  const pendingBookingCount = eventRows.filter(
+    (e) => e.category === 'jadwal_bimbingan' && e.status === 'pending' && e.student_id !== userId,
+  ).length;
 
   const signOut = async () => {
     await getBrowserClient()?.auth.signOut();
@@ -432,6 +499,52 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const requestRevision = async (milestoneId: string, text: string) => {
     if (!(await updateMilestone(milestoneId, { status: 'revision' }))) return false;
     return text ? insertMessage(milestoneId, text, '') : true;
+  };
+
+  // --- Kalender & booking bimbingan ---
+  const createEvent = async (input: NewEventInput) => {
+    const sb = getBrowserClient();
+    if (!sb || !userId) return false;
+    const { data, error } = await sb
+      .from('calendar_events')
+      .insert({
+        title: input.title.trim(),
+        description: input.description.trim() || null,
+        category: input.category,
+        start_at: input.startAt,
+        end_at: input.endAt,
+        // mahasiswa selalu untuk dirinya; database juga memaksakan ini
+        student_id: role === 'student' ? userId : input.studentId,
+      })
+      .select()
+      .single();
+    if (error) return fail(error.message);
+    setEventRows((prev) => upsertById(prev, data as CalendarEventRow));
+    return true;
+  };
+
+  const respondBooking = async (eventId: string, status: 'approved' | 'rejected', note: string) => {
+    const sb = getBrowserClient();
+    if (!sb) return false;
+    const { data, error } = await sb
+      .from('calendar_events')
+      .update({ status, response_note: note.trim() || null })
+      .eq('id', eventId)
+      .select()
+      .single();
+    if (error) return fail(error.message);
+    setEventRows((prev) => upsertById(prev, data as CalendarEventRow));
+    return true;
+  };
+
+  const removeEvent = async (eventId: string) => {
+    const sb = getBrowserClient();
+    if (!sb) return false;
+    const { data, error } = await sb.from('calendar_events').delete().eq('id', eventId).select('id');
+    if (error) return fail(error.message);
+    if (!data || data.length === 0) return fail('Agenda tidak dapat dihapus (tidak ditemukan atau tidak ada izin).');
+    setEventRows((prev) => prev.filter((e) => e.id !== eventId));
+    return true;
   };
 
   // --- Kelola tahapan (Coordinator) ---
@@ -597,6 +710,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     unreadCount,
     markNotificationRead,
     markAllRead,
+    section,
+    setSection,
+    events: eventRows,
+    calendarReady,
+    pendingBookingCount,
+    focusEventId,
+    clearFocusEvent,
+    openCalendarEvent,
+    createEvent,
+    respondBooking,
+    removeEvent,
     submitStudentMessage,
     sendLecturerMessage,
     saveGrade,

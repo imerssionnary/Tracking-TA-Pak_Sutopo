@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Great_Vibes, Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { SITE } from '@/config/site';
+import PwaRegister from '@/components/PwaRegister';
 import { AppProvider } from '@/context/AppContext';
 import './globals.css';
 
@@ -12,11 +13,15 @@ const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap
 export const metadata: Metadata = {
   title: SITE.metaTitle,
   description: SITE.metaDescription,
+  applicationName: SITE.appName,
+  // iOS: tampil sebagai aplikasi mandiri saat ditambahkan ke Layar Utama
+  appleWebApp: { capable: true, title: 'Bimbingan TA', statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#0F172A',
   viewportFit: 'cover', // isi seluruh layar HP; jarak aman diatur lewat env(safe-area-inset-*)
 };
 
@@ -25,6 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="id" className={`${script.variable} ${sans.variable}`}>
       <body className="font-sans">
         <AppProvider>{children}</AppProvider>
+        <PwaRegister />
       </body>
     </html>
   );

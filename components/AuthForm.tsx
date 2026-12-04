@@ -127,6 +127,18 @@ export default function AuthForm({
 
   return (
     <div>
+      {/* SSO satu klik: Google lewat Supabase Auth. Peran tetap ditentukan database (bukan oleh Google/klien). */}
+      <button
+        type="button"
+        onClick={google}
+        className="btn mb-1 w-full border border-white/20 !bg-white py-2.5 !text-slate-800 hover:!brightness-95"
+      >
+        <GoogleIcon /> Masuk dengan Google
+      </button>
+      <div className="my-4 flex items-center gap-3 text-xs text-muted">
+        <span className="h-px flex-1 bg-[var(--border)]" /> atau dengan email <span className="h-px flex-1 bg-[var(--border)]" />
+      </div>
+
       {canRegister && (
         <div role="tablist" className="mb-4 grid grid-cols-2 rounded-lg border bg-app/70 p-0.5">
           {(['login', 'register'] as const).map((m) => (
@@ -210,21 +222,15 @@ export default function AuthForm({
         </button>
       </form>
 
-      <div className="my-4 flex items-center gap-3 text-xs text-muted">
-        <span className="h-px flex-1 bg-[var(--border)]" /> atau <span className="h-px flex-1 bg-[var(--border)]" />
-      </div>
-
-      <button type="button" onClick={google} className="btn btn-secondary w-full">
-        <GoogleIcon /> Lanjutkan dengan Google
-      </button>
-
       {audience === 'lecturer' ? (
         <p className="mt-3 text-center text-xs text-muted">
-          Akun Dosen Pembimbing diatur oleh Coordinator. Belum punya akses? Hubungi Coordinator.
+          Akun Dosen Pembimbing diatur oleh Coordinator. Login Google dengan email yang sudah didaftarkan akan
+          langsung mendapat peran dosen; selain itu masuk sebagai Mahasiswa.
         </p>
       ) : (
         <p className="mt-3 text-center text-xs text-muted">
-          Akun baru langsung aktif sebagai Mahasiswa. Role Dosen Pembimbing diatur oleh Coordinator.
+          Akun baru langsung aktif sebagai Mahasiswa. Peran lain tidak diberikan otomatis — hanya Coordinator yang
+          dapat mengubahnya.
         </p>
       )}
     </div>

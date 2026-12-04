@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
+import { kindMeta } from '@/config/notifications';
 import { useApp } from '@/context/AppContext';
 import { formatDateTime } from '@/lib/format';
 
 export default function NotificationBell() {
-  const { notifications, unreadCount, markNotificationRead, markAllRead, openThread } = useApp();
+  const { notifications, unreadCount, markNotificationRead, markAllRead, openThread, openCalendarEvent } = useApp();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -58,29 +59,38 @@ export default function NotificationBell() {
             {notifications.length === 0 && (
               <li className="px-4 py-8 text-center text-sm text-muted">Belum ada notifikasi.</li>
             )}
-            {notifications.map((n) => (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    markNotificationRead(n.id);
-                    openThread(n.studentId, n.milestoneId);
-                    setOpen(false);
-                  }}
-                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-surface2 ${
-                    n.read ? '' : 'bg-accent-soft'
-                  }`}
-                >
-                  <span
-                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-accent'}`}
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-sm">{n.text}</span>
-                    <span className="block text-xs text-muted">{formatDateTime(n.createdAt)}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
+            {notifications.map((n) => {
+              const meta = kindMeta(n.kind);
+              const Icon = meta.icon;
+              return (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markNotificationRead(n.id);
+                      // Notifikasi kalender/booking → buka kalender; selain itu → buka thread bimbingan
+                      if (n.eventId) openCalendarEvent(n.eventId);
+                      else openThread(n.studentId, n.milestoneId);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-surface2 ${
+                      n.read ? '' : 'bg-accent-soft'
+                    }`}
+                  >
+                    <span className="relative mt-0.5 shrink-0">
+                      <Icon size={18} className={meta.tone} aria-hidden />
+                      {!n.read && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent" />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm">{n.text}</span>
+                      <span className="block text-xs text-muted">
+                        {meta.label} · {formatDateTime(n.createdAt)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

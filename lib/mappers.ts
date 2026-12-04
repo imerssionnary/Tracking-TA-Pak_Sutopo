@@ -61,6 +61,8 @@ export const toNotification = (
   id: row.id,
   studentId: (row.milestone_id && milestones.get(row.milestone_id)?.student_id) || '',
   milestoneId: row.milestone_id ?? '',
+  eventId: row.event_id ?? null,
+  kind: row.kind ?? 'info',
   title: row.title,
   text: row.message,
   createdAt: row.created_at,
