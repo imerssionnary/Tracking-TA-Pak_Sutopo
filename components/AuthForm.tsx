@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { friendlyAuthError, safeNextPath } from '@/lib/auth-messages';
@@ -11,6 +11,8 @@ type Mode = 'login' | 'register';
 
 /** Menyimpan pintu masuk terakhir (hanya petunjuk tampilan di layar sambutan — TIDAK memengaruhi role) */
 export const LAST_AUDIENCE_KEY = 'ta-last-audience-v1';
+/** Email terakhir yang berhasil masuk di perangkat ini (hanya email; tidak pernah menyimpan password) */
+export const LAST_EMAIL_KEY = 'ta-last-email-v1';
 
 function GoogleIcon() {
   return (
@@ -62,8 +64,25 @@ export default function AuthForm({
   const [nim, setNim] = useState('');
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [prefilled, setPrefilled] = useState(false);
   const [error, setError] = useState(initialError);
   const [info, setInfo] = useState('');
+  const idBase = useId();
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // Isi otomatis email terakhir yang berhasil masuk (HANYA email, bukan password) lalu fokus ke password
+  useEffect(() => {
+    try {
+      const last = window.localStorage.getItem(LAST_EMAIL_KEY);
+      if (last) {
+        setEmail((cur) => cur || last);
+        setPrefilled(true);
+        setTimeout(() => passwordRef.current?.focus(), 50);
+      }
+    } catch {
+      /* penyimpanan diblokir: abaikan */
+    }
+  }, []);
 
   // Status login Google (null = belum diketahui). Dicek sejak form tampil agar klik terasa instan & jelas.
   const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
@@ -84,8 +103,23 @@ export default function AuthForm({
     return () => window.removeEventListener('pageshow', onShow);
   }, []);
 
+  const forgetEmail = () => {
+    try {
+      window.localStorage.removeItem(LAST_EMAIL_KEY);
+    } catch {
+      /* abaikan */
+    }
+    setEmail('');
+    setPrefilled(false);
+  };
+
   const finish = () => {
     rememberAudience(audience);
+    try {
+      window.localStorage.setItem(LAST_EMAIL_KEY, email.trim());
+    } catch {
+      /* abaikan */
+    }
     router.replace(target);
     router.refresh();
   };
@@ -96,6 +130,7 @@ export default function AuthForm({
     if (!supabase) return;
     setError('');
     setInfo('');
+    setShowPassword(false); // kembalikan ke tipe "password" sebelum kirim agar browser mengenali kolomnya
 
     if (password.length < 6) {
       setError('Password minimal 6 karakter.');
@@ -255,22 +290,30 @@ export default function AuthForm({
             </label>
           </>
         )}
-        <label className="block text-sm">
+        {/* Atribut name/id + autocomplete standar agar password manager browser dapat mengisi & menyimpan kredensial */}
+        <label className="block text-sm" htmlFor={`${idBase}-email`}>
           <span className="mb-1 block text-muted">Email</span>
           <input
+            id={`${idBase}-email`}
+            name="email"
             type="email"
             className="input"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
+            autoComplete={mode === 'login' ? 'username' : 'email'}
             inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
             required
           />
         </label>
-        <label className="block text-sm">
+        <label className="block text-sm" htmlFor={`${idBase}-password`}>
           <span className="mb-1 block text-muted">Password</span>
           <span className="relative block">
             <input
+              id={`${idBase}-password`}
+              name="password"
+              ref={passwordRef}
               type={showPassword ? 'text' : 'password'}
               className="input !pr-11"
               value={password}
@@ -290,6 +333,15 @@ export default function AuthForm({
             </button>
           </span>
         </label>
+
+        {prefilled && mode === 'login' && (
+          <p className="-mt-1 text-xs text-muted">
+            Email terakhir terisi otomatis (hanya email, bukan password).{' '}
+            <button type="button" onClick={forgetEmail} className="text-accent underline-offset-2 hover:underline">
+              Bukan Anda? Hapus
+            </button>
+          </p>
+        )}
 
         {error && (
           <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
